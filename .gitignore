@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*$py.class
+build/
+dist/
+*.spec
+bodyslide_audit_ignores.json
+*.bak
+.venv/
+venv/
+.pytest_cache/
