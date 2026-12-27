@@ -1,3 +1,5 @@
+![BodySlide Audit](nexus_banner_1300x372.png)
+
 # BodySlide Audit (MO2 + OBody + 3BA / TNG)
 
 Zero-dependency Python 3.10+ CLI and local web dashboard that audits a Mod Organizer 2 (MO2) Skyrim SE/AE modlist to find exactly what still needs to be built in BodySlide for **OBody (Zeroed Sliders + `.tri` morphs)**, **CBBE 3BA**, and **TNG** (plus optional HIMBO).
