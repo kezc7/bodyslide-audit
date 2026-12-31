@@ -1,6 +1,6 @@
 """MO2 + OBody (3BA / TNG) BodySlide audit and helper-mod export tool."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from .classifier import ScanConfig, classify_slider_set, rank_slider_set
 from .exporter import ExportResult, export_needs_build_mod, export_report_json

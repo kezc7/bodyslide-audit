@@ -1,0 +1,1 @@
+Portable Windows x64 dashboard. Extract to a writable tools folder outside MO2 and run BodySlideAudit.exe directly. No Python install needed. Upgrading? Keep your existing bodyslide_audit_ignores.json and bodyslide_baselines folder if present.

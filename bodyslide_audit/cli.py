@@ -6,6 +6,7 @@ import argparse
 import sys
 from typing import Sequence
 
+from . import baseline
 from .classifier import ScanConfig
 from .exporter import DEFAULT_HELPER_MOD_NAME, export_needs_build_mod, export_report_json
 from .mo2 import load_profile, parse_mo2_ini
@@ -33,11 +34,11 @@ def _print_summary(report) -> None:
     print(f"  BUILT_OK           : {s['built_ok']}")
     print(f"Collisions           : {s['collisions']}")
     print(f"Duplicate names (dif): {s.get('duplicate_names', 0)} ({s.get('duplicate_names_total', 0)} total)")
-    print(f"Followers missing tri: {s['followers_missing_morph']} / {s['followers_total']}")
+    print(f"Follower rows to check: {s['followers_missing_morph']} / {s['followers_total']}")
     print(f"Unconverted mods     : {s['unconverted_mods']} ({s['unconverted_meshes']} meshes)")
     print(f"Orphaned output files: {s['orphans']}")
     print(f"Ungrouped SliderSets : {s['ungrouped']}")
-    print(f"Parse warnings       : {s['warnings']}")
+    print(f"XML / parse warnings : {s['warning_files']} files, {s['warnings']} messages")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -68,6 +69,8 @@ def build_parser() -> argparse.ArgumentParser:
     scan_p.add_argument("--no-himbo", action="store_true", help="Ignore HIMBO SliderSets.")
     scan_p.add_argument("--include-sos", action="store_true", help="Include SOS SliderSets.")
     scan_p.add_argument("--no-unknown", action="store_true", help="Ignore unclassified body SliderSets.")
+    scan_p.add_argument("--save-baseline", action="store_true", help="Confirm this scan as the profile baseline.")
+    scan_p.add_argument("--changes-only", action="store_true", help="Limit helper export to changed build targets.")
     scan_p.add_argument("--export", action="store_true", help="Export [AUTO] Needs Build helper mod.")
     scan_p.add_argument("--helper-mod", default=DEFAULT_HELPER_MOD_NAME, help="Name of exported MO2 helper mod.")
     scan_p.add_argument("--json", dest="json_out", help="Write full audit report JSON to this path.")
@@ -144,17 +147,36 @@ def main(argv: Sequence[str] | None = None) -> int:
         if is_tty and last_len[0] > 0:
             sys.stdout.write("\r" + (" " * last_len[0]) + "\r")
             sys.stdout.flush()
+        baseline.compare(report)
         _print_summary(report)
+        print(f"Variant review       : {report.summary['variant_mismatch']} possible mismatches, {report.summary['variant_unverified']} uncertain")
+        if "changed" in report.baseline:
+            print(f"Since baseline       : {report.baseline['changed']} targets, {report.baseline['followers']} follower entries")
+            for i in report.items:
+                if i["in_separator_filter"] and i.get("changes"):
+                    print(f"  {i['name']} ({i['status']}) - {', '.join(i['changes'])}")
+        elif args.changes_only:
+            parser.error(report.baseline.get("warning", "First save a baseline."))
+        elif "warning" in report.baseline:
+            print(report.baseline["warning"])
+        if args.save_baseline:
+            print("Saved baseline:", baseline.confirm(report))
 
         if args.json_out:
             json_path = export_report_json(report, args.json_out)
             print(f"\nSaved JSON report to: {json_path}")
 
         if args.export:
+            selected = [i["target_key"] for i in report.items if i["needs_build"] and i["in_separator_filter"]
+                        and (not args.changes_only or i.get("changes"))]
+            if not selected:
+                print("No eligible builds. Existing helper left unchanged.")
+                return 0
             res = export_needs_build_mod(
                 report=report,
                 mo2_mods_dir=instance.mods_dir,
                 helper_mod_name=args.helper_mod,
+                selected_targets=selected,
             )
             print(f"\nExported helper mod XML: {res.xml_path}")
             print(f"Total unique SliderSets: {res.total_members}")

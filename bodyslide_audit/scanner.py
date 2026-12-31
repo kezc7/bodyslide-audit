@@ -7,7 +7,8 @@ import posixpath
 import re
 import struct
 import time
-from dataclasses import dataclass, field
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable
 
@@ -19,6 +20,7 @@ from .classifier import (
     matches_ignore_keywords,
     natural_name_key,
 )
+from .morphs import bodytri_links, read_tri_strings as _read_tri_strings
 from .mo2 import MO2Instance, ModEntry, ProfileData, load_profile
 from .osp import ParseWarning, SliderSetEntry, parse_osp_file, parse_slider_group_file
 
@@ -71,6 +73,9 @@ class AuditReport:
     orphans: list[dict[str, Any]]
     ungrouped: list[dict[str, Any]]
     warnings: list[dict[str, Any]]
+    project_names: set[str] = field(default_factory=set)
+    baseline: dict[str, Any] = field(default_factory=dict)
+    inventory: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -93,6 +98,7 @@ class AuditReport:
             "orphans": self.orphans,
             "ungrouped": self.ungrouped,
             "warnings": self.warnings,
+            "baseline": self.baseline,
         }
 
 
@@ -135,20 +141,17 @@ def _walk_files(root: Path, extensions: tuple[str, ...] | None = None):
 def _build_separator_matcher(
     separators: list[str], selected: str | None, mode: str
 ):
-    if not selected or mode == "all":
+    if mode == "all":
         return lambda _sep: True
+    labels = [s.lower() for s in separators]
+    if not selected or selected.lower() not in labels:
+        raise ValueError("Choose an existing separator for this profile.")
     if mode == "exact":
-        target = selected.lower()
-        return lambda sep: (sep or "").lower() == target
+        return lambda sep: (sep or "").lower() == selected.lower()
     if mode == "from_separator_down":
-        low_seps = [s.lower() for s in separators]
-        try:
-            idx = low_seps.index(selected.lower())
-        except ValueError:
-            return lambda _sep: True
-        allowed = set(low_seps[idx:])
+        allowed = set(labels[labels.index(selected.lower()):])
         return lambda sep: (sep or "").lower() in allowed
-    return lambda _sep: True
+    raise ValueError("Unknown separator mode.")
 
 
 def _extract_ascii_strings(data: bytes) -> set[str]:
@@ -211,59 +214,6 @@ def _read_nif_strings(path: Path) -> set[str]:
     return _extract_ascii_strings(data[:131072])
 
 
-def _read_tri_strings(path: Path) -> set[str]:
-    """Read shape and morph names from a BodySlide TRI\\0 file, with ASCII fallback."""
-    try:
-        with path.open("rb") as fh:
-            data = fh.read(262144)
-    except OSError:
-        return set()
-
-    if data.startswith(b"TRI\x00"):
-        try:
-            pos = 4
-            num_shapes = struct.unpack_from("<H", data, pos)[0]
-            pos += 2
-            strings: set[str] = set()
-            if num_shapes < 2000:
-                for _ in range(num_shapes):
-                    if pos >= len(data):
-                        break
-                    sh_len = data[pos]
-                    pos += 1
-                    sh_name = data[pos : pos + sh_len].decode("utf-8", errors="ignore").strip("\x00 ").lower()
-                    pos += sh_len
-                    if sh_name:
-                        strings.add(sh_name)
-                    if pos + 2 > len(data):
-                        break
-                    num_morphs = struct.unpack_from("<H", data, pos)[0]
-                    pos += 2
-                    for _ in range(num_morphs):
-                        if pos >= len(data):
-                            break
-                        m_len = data[pos]
-                        pos += 1
-                        m_name = data[pos : pos + m_len].decode("utf-8", errors="ignore").strip("\x00 ").lower()
-                        pos += m_len
-                        if m_name:
-                            strings.add(m_name)
-                        if pos + 6 > len(data):
-                            break
-                        # float32 multiplier + uint16 numDiffs
-                        _mult, num_diffs = struct.unpack_from("<fH", data, pos)
-                        pos += 6 + num_diffs * 14
-                        if pos > len(data):
-                            # Truncated beyond read cap; keep names collected so far.
-                            return strings
-                if strings:
-                    return strings
-        except (struct.error, IndexError, ValueError):
-            pass
-
-    return _extract_ascii_strings(data[:131072])
-
-
 def _evaluate_candidate(
     cand: SliderSetEntry,
     mesh_output_winner: dict[str, VfsFile],
@@ -288,12 +238,15 @@ def _evaluate_candidate(
     built_mtimes: list[float] = []
     output_owners: list[str] = []
 
-    if nifs_present and tri_present:
-        check_files = list(expected_nifs)
-        if expected_tri is not None:
-            check_files.append(expected_tri)
-        for rel_p in check_files:
-            lk = rel_p.lower()
+    winners = {}
+    check_files = list(expected_nifs)
+    if expected_tri is not None:
+        check_files.append(expected_tri)
+    for rel_p in check_files:
+        lk = rel_p.lower()
+        vfs_file = mesh_vfs_winner.get(lk)
+        winners[lk] = vfs_file.mod_name if vfs_file else None
+        if lk in mesh_output_winner:
             out_file = mesh_output_winner[lk]
             vfs_file = mesh_vfs_winner[lk]
             built_mtimes.append(out_file.mtime)
@@ -306,18 +259,18 @@ def _evaluate_candidate(
         [cand.osp_mtime] + ([cand.source_mtime] if cand.source_mtime is not None else [])
     )
 
-    if missing_nifs:
+    if shadowed_by:
+        status = "SHADOWED_BY_MOD"
+    elif missing_nifs:
         status = "MISSING_OUTPUT"
     elif missing_tri is not None:
         status = "MISSING_MORPH"
-    elif shadowed_by:
-        status = "SHADOWED_BY_MOD"
     elif cfg.check_stale and built_mtimes and source_mtime > (min(built_mtimes) + _MTIME_TOLERANCE):
         status = "STALE"
     else:
         status = "BUILT_OK"
 
-    if status != "BUILT_OK" and cand.source_missing:
+    if cand.source_missing:
         status = "BROKEN_SOURCE"
 
     return {
@@ -329,6 +282,7 @@ def _evaluate_candidate(
         "tri_present": tri_present,
         "shadowed_by": shadowed_by,
         "output_owners": output_owners,
+        "file_winners": winners,
         "built_mtimes": built_mtimes,
         "source_mtime": source_mtime,
     }
@@ -416,10 +370,9 @@ def _audit_followers(
     enabled_mods: list[ModEntry],
     output_mod_set: set[str],
     mesh_vfs_winner: dict[str, VfsFile],
-    items_by_mod: dict[str, list[dict[str, Any]]],
-    sep_matches,
+    owners: dict[str, str],
 ) -> list[dict[str, Any]]:
-    """Flag standalone followers with custom body meshes missing OBody .tri morphs."""
+    """Resolve linked morphs on the effective loose meshes for each custom body."""
     results: list[dict[str, Any]] = []
     for mod in enabled_mods:
         if mod.is_overwrite or mod.name.lower() in output_mod_set:
@@ -435,73 +388,71 @@ def _audit_followers(
             continue
 
         body_groups: dict[str, dict[str, Any]] = {}
-        for rel, abs_path, _mtime in _walk_files(char_dir, (".nif",)):
-            rel_lower = rel.lower()
-            parts = rel_lower.split("/")
-            # Exclude vanilla base paths directly under character assets / character assets female.
-            if len(parts) >= 2 and parts[0] in ("character assets", "character assets female"):
+        for rel, _, _ in _walk_files(char_dir, (".nif",)):
+            parts = rel.lower().split("/")
+            if parts[0] in ("character assets", "character assets female"):
                 continue
-            filename = parts[-1]
-            if not _RE_CUSTOM_BODY_FILE.match(filename):
+            if not _RE_CUSTOM_BODY_FILE.match(parts[-1]):
                 continue
-
-            full_rel_lower = f"meshes/actors/character/{rel_lower}"
-            base_lower = _strip_weight_or_ext(full_rel_lower)
-            base_display = f"meshes/actors/character/{rel[:-6]}"
-            info = body_groups.setdefault(
-                base_lower,
-                {
-                    "base_path": base_display,
-                    "nif_files": [],
-                    "has_tri": False,
-                    "tri_path": f"{base_display}.tri",
-                    "tri_provider": None,
-                },
-            )
-            info["nif_files"].append(filename)
+            key = "meshes/actors/character/" + rel.lower()
+            winning = mesh_vfs_winner.get(key)
+            if not winning or owners.get(key) != mod.name:
+                continue
+            base = _strip_weight_or_ext(key)
+            info = body_groups.setdefault(base, {
+                "base_path": base, "nif_files": [], "tri_path": base + ".tri",
+                "tri_provider": None, "references": [], "has_tri": True,
+            })
+            info["nif_files"].append(parts[-1])
+            links = bodytri_links(winning.abs_path)
+            for link in sorted(links or {""}):
+                tri = link.replace("\\", "/").lower().removeprefix("data/").removeprefix("meshes/")
+                tri_key = posixpath.normpath("meshes/" + tri)
+                provider = mesh_vfs_winner.get(tri_key) if tri.endswith(".tri") else None
+                if links is None:
+                    state = "UNVERIFIED"
+                elif not links:
+                    state = "NO_BODYTRI"
+                elif not provider:
+                    state = "UNRESOLVED_TRI"
+                else:
+                    state = "CUSTOM_TRI" if tri_key == base + ".tri" else "SHARED_TRI"
+                info["references"].append({
+                    "mesh": parts[-1], "winner": winning.mod_name, "status": state,
+                    "path": tri_key if link else None, "provider": provider.mod_name if provider else None,
+                })
+                if not provider:
+                    info["has_tri"] = False
+                else:
+                    info["tri_path"] = tri_key
+                    info["tri_provider"] = provider.mod_name
 
         if not body_groups:
             continue
 
-        mesh_entries: list[dict[str, Any]] = []
-        missing_tri_count = 0
-        for base_lower, info in sorted(body_groups.items()):
-            tri_key = f"{base_lower}.tri"
-            tri_vfs = mesh_vfs_winner.get(tri_key)
-            if tri_vfs is not None:
-                info["has_tri"] = True
-                info["tri_provider"] = tri_vfs.mod_name
-            else:
-                info["has_tri"] = False
-                missing_tri_count += 1
-            mesh_entries.append(info)
-
-        mod_osps = items_by_mod.get(mod.name, [])
-        unbuilt_osps = [i for i in mod_osps if i["status"] != "BUILT_OK"]
-        status = "MISSING_OBODY_MORPH" if missing_tri_count > 0 else "OK"
+        mesh_entries = list(body_groups.values())
+        states = {r["status"] for m in mesh_entries for r in m["references"]}
+        missing_tri_count = sum(not m["has_tri"] for m in mesh_entries)
+        status = next((k for k in ("UNRESOLVED_TRI", "NO_BODYTRI", "UNVERIFIED") if k in states), "OK")
 
         results.append(
             {
                 "mod_name": mod.name,
                 "mod_priority": mod.priority,
                 "separator": mod.separator,
-                "in_separator_filter": sep_matches(mod.separator),
                 "status": status,
                 "missing_tri_count": missing_tri_count,
                 "body_meshes": mesh_entries,
-                "osp_count": len(mod_osps),
-                "unbuilt_osp_count": len(unbuilt_osps),
-                "unbuilt_osps": [i["name"] for i in unbuilt_osps],
-                "note": (
-                    "OBody cannot morph custom follower body meshes without a sibling .tri file "
-                    "(build with Zeroed Sliders + Build Morphs, or exclude in OBody JSON)."
-                    if missing_tri_count > 0
-                    else "Custom body meshes have matching .tri morphs."
-                ),
+                "note": {
+                    "UNRESOLVED_TRI": "Referenced TRI not found in loose files. Check archives and conversion paths.",
+                    "NO_BODYTRI": "No attached BODYTRI found on at least one mesh. Check for a conversion.",
+                    "UNVERIFIED": "Mesh format unreadable or unsupported. Verify manually.",
+                    "OK": "Linked morph files found. In-game compatibility is unverified.",
+                }[status],
             }
         )
 
-    results.sort(key=lambda r: (0 if r["status"] == "MISSING_OBODY_MORPH" else 1, r["mod_name"].lower()))
+    results.sort(key=lambda r: (0 if r["status"] != "OK" else 1, r["mod_name"].lower()))
     return results
 
 
@@ -511,7 +462,6 @@ def _audit_unconverted_armors(
     mesh_vfs_winner: dict[str, VfsFile],
     relevant_targets: set[str],
     ignored_targets_map: dict[str, list[str]],
-    sep_matches,
 ) -> list[dict[str, Any]]:
     """Find armor/clothing mods shipping _0/_1.nif meshes without any relevant .osp."""
     results: list[dict[str, Any]] = []
@@ -534,6 +484,8 @@ def _audit_unconverted_armors(
                 if any(tok in rel_lower for tok in _EXCLUDED_ARMOR_TOKENS):
                     continue
                 full_rel_lower = f"meshes/{category}/{rel_lower}"
+                if mesh_vfs_winner.get(full_rel_lower) and mesh_vfs_winner[full_rel_lower].mod_name != mod.name:
+                    continue
                 base_lower = _strip_weight_or_ext(full_rel_lower)
                 if base_lower in relevant_targets:
                     continue
@@ -563,13 +515,12 @@ def _audit_unconverted_armors(
                 "mod_name": mod.name,
                 "mod_priority": mod.priority,
                 "separator": mod.separator,
-                "in_separator_filter": sep_matches(mod.separator),
                 "mesh_count": len(meshes_list),
                 "meshes_with_tri": sum(1 for m in meshes_list if m["has_prebuilt_tri"]),
                 "all_have_tri": all_have_tri,
                 "has_ignored_body_osp": has_any_ignored_osp,
-                "meshes": meshes_list[:100],
-                "truncated": len(meshes_list) > 100,
+                "meshes": meshes_list,
+                "truncated": False,
             }
         )
 
@@ -652,6 +603,9 @@ def run_audit(
     output_mod_set = {name.lower() for name in cfg.output_mods}
     postprocess_mod_set = {name.lower() for name in cfg.postprocess_mods}
     enabled_mods = list(profile.enabled_mods)
+    missing_outputs = output_mod_set - {m.name.lower() for m in enabled_mods}
+    if missing_outputs:
+        raise ValueError("Output mod unavailable. Check the profile and rediscover: " + ", ".join(sorted(missing_outputs)))
 
     # Optionally treat Overwrite as the highest-priority VFS layer and output target.
     all_vfs_mods: list[ModEntry] = list(enabled_mods)
@@ -669,17 +623,19 @@ def run_audit(
             )
         )
 
-    sep_matches = _build_separator_matcher(
+    _build_separator_matcher(
         profile.separators, cfg.separator_filter, cfg.separator_mode
     )
 
     warnings: list[ParseWarning] = []
     # VFS maps (keys are lowercased forward-slash relative paths)
     osp_vfs: dict[str, tuple[ModEntry, str, Path]] = {}
+    helper_names: set[str] = set()
     group_vfs: dict[str, tuple[ModEntry, str, Path]] = {}
     shapedata_vfs: dict[str, tuple[Path, float]] = {}
     bs_nif_vfs: dict[str, tuple[Path, float]] = {}
     mesh_vfs_winner: dict[str, VfsFile] = {}
+    body_owners: dict[str, str] = {}
     mesh_output_winner: dict[str, VfsFile] = {}
     output_files_seen: list[tuple[str, str, Path]] = []
 
@@ -714,6 +670,9 @@ def run_audit(
                 sg_dir = _find_subdir_ci(bs_dir, "SliderGroups")
                 if sg_dir:
                     for rel, abs_path, _mtime in _walk_files(sg_dir, (".xml",)):
+                        if rel.lower() == "_autoneedsbuild.xml":
+                            helper_names.add(mod.name)
+                            continue
                         group_vfs[rel.lower()] = (mod, f"CalienteTools/BodySlide/SliderGroups/{rel}", abs_path)
 
                 sd_dir = _find_subdir_ci(bs_dir, "ShapeData")
@@ -739,6 +698,8 @@ def run_audit(
                     is_postprocess_mod=is_postprocess,
                 )
                 mesh_vfs_winner[key] = vfs_entry
+                if not is_output and not is_postprocess and _RE_CUSTOM_BODY_FILE.match(key.rsplit("/", 1)[-1]):
+                    body_owners[key] = mod.name
                 if is_output:
                     mesh_output_winner[key] = vfs_entry
                     output_files_seen.append((mod.name, full_rel, abs_path))
@@ -801,6 +762,17 @@ def run_audit(
                     entry.source_missing = False
                 else:
                     entry.source_missing = True
+            else:
+                entry.source_missing = True
+            sources = [(str(abs_path), entry.osp_mtime)]
+            if entry.source_abs_path:
+                sources.append((str(entry.source_abs_path), entry.source_mtime))
+            for osd in entry.osd_files:
+                hit = shapedata_vfs.get(posixpath.normpath(osd))
+                if hit:
+                    sources.append((str(hit[0]), hit[1]))
+                    entry.source_mtime = max(entry.source_mtime or 0, hit[1])
+            entry.source_files = tuple(sources)
             classify_slider_set(entry)
             all_entries.append(entry)
         _emit(
@@ -827,8 +799,12 @@ def run_audit(
             ignored_count += 1
             ignored_targets_map.setdefault(entry.target_key, []).append(entry.body_family)
 
-    ignored_targets_lower = {t.lower() for t in cfg.ignored_targets}
-    ignored_mods_lower = {m.lower() for m in cfg.ignored_mods}
+    name_targets: dict[str, set[str]] = {}
+    for entry in all_entries:
+        name_targets.setdefault(entry.name.lower(), set()).add(entry.target_key)
+    ambiguous = {name for name, targets in name_targets.items() if len(targets) > 1}
+
+    candidate_statuses: dict[int, str] = {}
 
     # Group relevant SliderSets by target_key for collision detection & ranking.
     grouped_targets: dict[str, list[SliderSetEntry]] = {}
@@ -838,19 +814,6 @@ def run_audit(
     relevant_targets: set[str] = set(grouped_targets.keys())
     items: list[dict[str, Any]] = []
     collisions: list[dict[str, Any]] = []
-    ungrouped: list[dict[str, Any]] = []
-    items_by_mod: dict[str, list[dict[str, Any]]] = {}
-
-    status_counts = {
-        "MISSING_OUTPUT": 0,
-        "MISSING_MORPH": 0,
-        "SHADOWED_BY_MOD": 0,
-        "STALE": 0,
-        "BROKEN_SOURCE": 0,
-        "BUILT_OK": 0,
-    }
-    user_ignored_count = 0
-
     sorted_target_keys = sorted(grouped_targets.keys())
     total_targets = max(1, len(sorted_target_keys))
     _emit(
@@ -915,30 +878,28 @@ def run_audit(
                     common_sliders=common_sliders,
                 )
 
-            present_both = [
-                c for c in raw_candidates if eval_map[id(c)]["nifs_present"] and eval_map[id(c)]["tri_present"]
-            ]
-            built_ok_cands = [c for c in raw_candidates if eval_map[id(c)]["status"] == "BUILT_OK"]
-            scores_present = [score_map[id(c)] for c in raw_candidates if eval_map[id(c)]["nifs_present"]]
-            max_score = max(scores_present) if scores_present else 0.0
-            min_score = min(scores_present) if scores_present else 0.0
-
-            for cand in raw_candidates:
-                ev = eval_map[id(cand)]
-                if not ev["nifs_present"]:
-                    continue
-                if len(present_both) == 1 and cand in present_both:
-                    match_map[id(cand)] = True
-                elif max_score > 0.0 and max_score > min_score and abs(score_map[id(cand)] - max_score) < 1e-6:
-                    match_map[id(cand)] = True
-                elif ev["status"] == "BUILT_OK" and len(built_ok_cands) < len(raw_candidates):
-                    match_map[id(cand)] = True
+            present = [c for c in raw_candidates if eval_map[id(c)]["nifs_present"]]
+            ranked = sorted(present, key=lambda c: score_map[id(c)], reverse=True)
+            detected = None
+            if len(ranked) == 1:
+                detected = ranked[0]
+            elif len(ranked) > 1:
+                best, other = (score_map[id(c)] for c in ranked[:2])
+                if best >= 0.5 and best - other >= 0.15:
+                    detected = ranked[0]
+            if detected:
+                detected_built_name = detected.name
+                match_map[id(detected)] = True
+            for c in present:
+                ev = eval_map[id(c)]
+                if ev["status"] == "BUILT_OK" and c is not detected:
+                    ev["status"] = "VARIANT_MISMATCH" if detected else "VARIANT_UNVERIFIED"
 
             candidates = sorted(
                 raw_candidates,
                 key=lambda c: (
-                    -family_score(c.body_family),
                     1 if c.source_missing else 0,
+                    -family_score(c.body_family),
                     -(1 if eval_map[id(c)]["status"] == "BUILT_OK" else 0),
                     -(1 if match_map[id(c)] else 0),
                     -round(score_map[id(c)], 4),
@@ -949,11 +910,11 @@ def run_audit(
                     natural_name_key(c.name),
                 ),
             )
-            if match_map[id(candidates[0])]:
-                detected_built_name = candidates[0].name
         else:
             candidates = raw_candidates
 
+        for entry in raw_candidates:
+            candidate_statuses[id(entry)] = eval_map[id(entry)]["status"]
         winner = candidates[0]
         win_eval = eval_map[id(winner)]
         status = win_eval["status"]
@@ -964,18 +925,6 @@ def run_audit(
         output_owners = win_eval["output_owners"]
         built_mtimes = win_eval["built_mtimes"]
         source_mtime = win_eval["source_mtime"]
-
-        user_ignored = (target_key in ignored_targets_lower) or (
-            winner.mod_name.lower() in ignored_mods_lower
-        )
-        needs_build = (status not in ("BUILT_OK", "BROKEN_SOURCE")) and (not user_ignored)
-
-        in_sep = sep_matches(winner.separator)
-        if in_sep:
-            if user_ignored:
-                user_ignored_count += 1
-            else:
-                status_counts[status] += 1
 
         serialized_cands = (
             [
@@ -993,6 +942,13 @@ def run_audit(
 
         is_same_mod = len({c.mod_name.lower() for c in candidates}) == 1 if is_collision else True
 
+        for candidate, entry in zip(serialized_cands, candidates):
+            ev = eval_map[id(entry)]
+            candidate.update({k: ev[k] for k in (
+                "missing_nifs", "missing_tri", "has_prebuilt_in_vfs", "shadowed_by", "file_winners"
+            )})
+            candidate["duplicate_name_conflict"] = entry.name.lower() in ambiguous
+
         item_dict: dict[str, Any] = {
             "target_key": target_key,
             "target_base_rel": winner.target_base_rel,
@@ -1000,7 +956,6 @@ def run_audit(
             "mod_name": winner.mod_name,
             "mod_priority": winner.mod_priority,
             "separator": winner.separator,
-            "in_separator_filter": in_sep,
             "osp_rel_path": winner.osp_rel_path,
             "body_family": winner.body_family,
             "gender": winner.gender,
@@ -1010,14 +965,13 @@ def run_audit(
             "slider_count": winner.slider_count,
             "zap_count": winner.zap_count,
             "status": status,
-            "needs_build": needs_build,
-            "user_ignored": user_ignored,
             "missing_nifs": missing_nifs,
             "missing_tri": missing_tri,
             "has_prebuilt_in_vfs": has_prebuilt_in_vfs,
             "shadowed_by": shadowed_by,
             "output_owners": output_owners,
             "source_mtime": source_mtime,
+            "file_winners": win_eval["file_winners"],
             "oldest_built_mtime": min(built_mtimes) if built_mtimes else None,
             "is_collision": is_collision,
             "is_same_mod": is_same_mod,
@@ -1027,7 +981,6 @@ def run_audit(
             "candidates": serialized_cands,
         }
         items.append(item_dict)
-        items_by_mod.setdefault(winner.mod_name, []).append(item_dict)
 
         if is_collision:
             collisions.append(
@@ -1039,27 +992,12 @@ def run_audit(
                     "detected_built_name": detected_built_name,
                     "is_same_mod": is_same_mod,
                     "status": status,
-                    "user_ignored": user_ignored,
-                    "in_separator_filter": any(sep_matches(c.separator) for c in candidates),
                     "candidates": serialized_cands,
                 }
             )
 
-        if not winner.groups:
-            ungrouped.append(
-                {
-                    "name": winner.name,
-                    "mod_name": winner.mod_name,
-                    "separator": winner.separator,
-                    "body_family": winner.body_family,
-                    "status": status,
-                    "target_base_rel": winner.target_base_rel,
-                    "in_separator_filter": in_sep,
-                }
-            )
-
     _emit("auditing_extras", 93.0, "Auditing standalone followers (OBody .tri)...", force=True)
-    followers = _audit_followers(enabled_mods, output_mod_set, mesh_vfs_winner, items_by_mod, sep_matches)
+    followers = _audit_followers(enabled_mods, output_mod_set, mesh_vfs_winner, body_owners)
     _emit("auditing_extras", 96.0, "Checking armor mods missing 3BA/TNG conversions...", force=True)
     unconverted_armors = _audit_unconverted_armors(
         enabled_mods,
@@ -1067,15 +1005,13 @@ def run_audit(
         mesh_vfs_winner,
         relevant_targets,
         ignored_targets_map,
-        sep_matches,
     )
     _emit("auditing_extras", 98.5, "Checking orphaned output files...", force=True)
     orphans = _audit_orphans(output_files_seen, all_osp_targets)
 
     # Detect duplicate SliderSet names (BodySlide indexes by name and silently drops dupes).
-    item_by_target: dict[str, dict[str, Any]] = {i["target_key"]: i for i in items}
     by_name_lower: dict[str, list[SliderSetEntry]] = {}
-    for entry in relevant_entries:
+    for entry in all_entries:
         by_name_lower.setdefault(entry.name.lower(), []).append(entry)
 
     all_names_lower: set[str] = {e.name.lower() for e in all_entries}
@@ -1122,7 +1058,7 @@ def run_audit(
                 parent_leaf = e.output_path.rsplit("/", 1)[-1] if e.output_path else e.output_file
                 tag = parent_leaf[:22]
             suggestion = _unique_suggestion(f"{e.name} ({tag})")
-            item_ref = item_by_target.get(e.target_key)
+            active = id(e) in candidate_statuses
             serialized_dup_entries.append(
                 {
                     "name": e.name,
@@ -1136,7 +1072,8 @@ def run_audit(
                     "body_family": e.body_family,
                     "groups": e.groups,
                     "source_missing": e.source_missing,
-                    "status": item_ref["status"] if item_ref else "UNKNOWN",
+                    "status": candidate_statuses.get(id(e), "EXCLUDED"),
+                    "excluded": not active,
                     "suggested_new_name": suggestion,
                 }
             )
@@ -1145,7 +1082,6 @@ def run_audit(
             "name_lower": name_low,
             "display_name": entries[0].name,
             "different_targets": different_targets,
-            "in_separator_filter": any(sep_matches(e.separator) for e in entries),
             "entries": serialized_dup_entries,
         }
         duplicate_names.append(dup_group)
@@ -1167,50 +1103,7 @@ def run_audit(
             item_dict["duplicate_name_conflict"] = False
             item_dict["duplicate_name_others"] = []
 
-    filtered_items = [i for i in items if i["in_separator_filter"]]
-    filtered_collisions = [c for c in collisions if c["in_separator_filter"]]
-    filtered_duplicates = [d for d in duplicate_names if d["in_separator_filter"]]
-    filtered_followers = [f for f in followers if f["in_separator_filter"]]
-    filtered_unconverted = [u for u in unconverted_armors if u["in_separator_filter"]]
-    filtered_ungrouped = [g for g in ungrouped if g["in_separator_filter"]]
-
-    duration_ms = int((time.perf_counter() - started) * 1000)
-
-    summary = {
-        "enabled_mods": len(enabled_mods),
-        "total_slidersets": len(all_entries),
-        "relevant_slidersets": len(relevant_entries),
-        "ignored_slidersets": ignored_count,
-        "unique_targets": len(filtered_items),
-        "needs_build": sum(1 for i in filtered_items if i["needs_build"]),
-        "missing_output": status_counts["MISSING_OUTPUT"],
-        "missing_morph": status_counts["MISSING_MORPH"],
-        "shadowed": status_counts["SHADOWED_BY_MOD"],
-        "stale": status_counts["STALE"],
-        "broken_source": status_counts["BROKEN_SOURCE"],
-        "built_ok": status_counts["BUILT_OK"],
-        "user_ignored": user_ignored_count,
-        "collisions": len(filtered_collisions),
-        "collisions_actionable": sum(
-            1
-            for c in filtered_collisions
-            if c["status"] != "BUILT_OK" and not c["user_ignored"]
-        ),
-        "duplicate_names": sum(1 for d in filtered_duplicates if d["different_targets"]),
-        "duplicate_names_total": len(filtered_duplicates),
-        "followers_total": len(filtered_followers),
-        "followers_missing_morph": sum(
-            1 for f in filtered_followers if f["status"] == "MISSING_OBODY_MORPH"
-        ),
-        "unconverted_mods": len(filtered_unconverted),
-        "unconverted_meshes": sum(u["mesh_count"] for u in filtered_unconverted),
-        "orphans": len(orphans),
-        "ungrouped": len(filtered_ungrouped),
-        "warnings": len(warnings),
-    }
-
-    _emit("done", 100.0, f"Scan complete in {duration_ms} ms", force=True)
-    return AuditReport(
+    report = AuditReport(
         mo2_dir=str(instance.mo2_dir),
         profile_name=profile.profile_name,
         output_mods=list(cfg.output_mods),
@@ -1219,7 +1112,7 @@ def run_audit(
         separators=list(profile.separators),
         separator_filter=cfg.separator_filter,
         separator_mode=cfg.separator_mode,
-        scan_duration_ms=duration_ms,
+        scan_duration_ms=0,
         config={
             "include_3ba": cfg.include_3ba,
             "include_cbbe_fallback": cfg.include_cbbe_fallback,
@@ -1232,13 +1125,149 @@ def run_audit(
             "check_stale": cfg.check_stale,
             "ignore_keywords": list(cfg.ignore_keywords),
         },
-        summary=summary,
+        summary={
+            "enabled_mods": len(enabled_mods),
+            "total_slidersets": len(all_entries),
+            "relevant_slidersets": len(relevant_entries),
+            "ignored_slidersets": ignored_count,
+        },
         items=items,
         collisions=collisions,
         duplicate_names=duplicate_names,
         followers=followers,
         unconverted_armors=unconverted_armors,
-        orphans=orphans,
-        ungrouped=ungrouped,
-        warnings=[w.to_dict() for w in warnings],
+        orphans=[], ungrouped=[], warnings=[],
+        project_names=all_names_lower,
+        inventory={
+            "mod_separators": {m.name: m.separator for m in all_vfs_mods},
+            "warnings": [w.to_dict() for w in warnings],
+            "orphans": orphans,
+            "mods": [m.name for m in enabled_mods if m.name not in helper_names],
+            "projects": {key: sorted((e.mod_name, e.osp_rel_path, e.name, e.body_family, e.source_files)
+                                      for e in entries) for key, entries in grouped_targets.items()},
+        },
     )
+    report = report_view(report, cfg.separator_mode, cfg.separator_filter, cfg.ignored_targets, cfg.ignored_mods)
+    report.scan_duration_ms = int((time.perf_counter() - started) * 1000)
+    _emit("done", 100.0, f"Scan complete in {report.scan_duration_ms} ms", force=True)
+    return report
+
+
+def group_warnings(warnings):
+    files = {}
+    for w in warnings:
+        key = (w["mod_name"].casefold(), w["rel_path"].replace("\\", "/").casefold())
+        if key not in files:
+            files[key] = {"mod_name": w["mod_name"], "rel_path": w["rel_path"], "messages": []}
+        files[key]["messages"].append(w["message"])
+    return list(files.values())
+
+
+def report_view(report: AuditReport, mode: str, selected: str | None,
+                ignored_targets, ignored_mods) -> AuditReport:
+    """Reapply visibility to a complete inventory without touching the filesystem."""
+    matches = _build_separator_matcher(report.separators, selected, mode)
+    targets = {t.lower() for t in ignored_targets}
+    mods = {m.lower() for m in ignored_mods}
+
+    def scoped(row, key=None):
+        return dict(row, in_separator_filter=matches(row["separator"]),
+                    user_ignored=key in targets or row["mod_name"].lower() in mods)
+
+    items = []
+    by_target = {}
+    by_mod = defaultdict(dict)
+    ungrouped = []
+    for original in report.items:
+        key = original["target_key"]
+        item = scoped(original, key)
+        item["candidates"] = [scoped(c, key) for c in original["candidates"]]
+        item["needs_build"] = (item["status"] in ("MISSING_OUTPUT", "MISSING_MORPH", "STALE")
+                               and not item["user_ignored"] and not item["duplicate_name_conflict"])
+        items.append(item)
+        by_target[key] = by_mod[item["mod_name"]][key] = item
+        if not item["groups"] and not item["user_ignored"]:
+            ungrouped.append({k: item[k] for k in ("name", "mod_name", "separator", "body_family",
+                                                   "status", "target_base_rel", "in_separator_filter")})
+
+    collisions = []
+    for col in report.collisions:
+        item = by_target[col["target_key"]]
+        choices = item["candidates"]
+        collisions.append(dict(col, candidates=choices, user_ignored=item["user_ignored"],
+                               in_separator_filter=any(c["in_separator_filter"] for c in choices)))
+
+    duplicate_names = []
+    for group in report.duplicate_names:
+        entries = [scoped(e, e["target_key"]) for e in group["entries"]]
+        duplicate_names.append(dict(group, entries=entries,
+            in_separator_filter=any(e["in_separator_filter"] for e in entries),
+            has_visible_entry=any(e["in_separator_filter"] and not e["user_ignored"] and not e["excluded"]
+                                  for e in entries)))
+
+    followers = [scoped(f) for f in report.followers]
+    for f in followers:
+        projects = by_mod[f["mod_name"]].copy()
+        for mesh in f["body_meshes"]:
+            key = mesh["base_path"].lower()
+            if key in by_target:
+                projects[key] = by_target[key]
+        names = [i["name"] for i in projects.values() if i["needs_build"] and i["in_separator_filter"]]
+        f.update(osp_count=len(projects), unbuilt_osps=names, unbuilt_osp_count=len(names))
+    unconverted_armors = [scoped(u) for u in report.unconverted_armors]
+    visible = {mod for mod, sep in report.inventory["mod_separators"].items()
+               if matches(sep) and mod.lower() not in mods}
+    orphans = [o for o in report.inventory["orphans"]
+               if o["output_mod"] in visible and o["base_path"] not in targets]
+    warnings = [w for w in report.inventory["warnings"] if w["mod_name"] in visible]
+    warning_files = group_warnings(warnings)
+    filtered_items = [i for i in items if i["in_separator_filter"]]
+    filtered_collisions = [c for c in collisions if c["in_separator_filter"] and not c["user_ignored"]]
+    filtered_duplicates = [d for d in duplicate_names if d["has_visible_entry"]]
+    filtered_followers = [f for f in followers if f["in_separator_filter"] and not f["user_ignored"]]
+    filtered_unconverted = [u for u in unconverted_armors if u["in_separator_filter"] and not u["user_ignored"]]
+    filtered_ungrouped = [g for g in ungrouped if g["in_separator_filter"]]
+
+    status_counts = Counter(i["status"] for i in filtered_items if not i["user_ignored"])
+    user_ignored_count = len(filtered_items) - sum(status_counts.values())
+    summary = {
+        **report.summary,
+        "user_ignored": user_ignored_count,
+        "unique_targets": len(filtered_items),
+        "needs_build": sum(1 for i in filtered_items if i["needs_build"]),
+        "missing_output": status_counts["MISSING_OUTPUT"],
+        "missing_morph": status_counts["MISSING_MORPH"],
+        "shadowed": status_counts["SHADOWED_BY_MOD"],
+        "stale": status_counts["STALE"],
+        "broken_source": status_counts["BROKEN_SOURCE"],
+        "variant_mismatch": status_counts["VARIANT_MISMATCH"],
+        "variant_unverified": status_counts["VARIANT_UNVERIFIED"],
+        "built_ok": status_counts["BUILT_OK"],
+        "collisions": len(filtered_collisions),
+        "collisions_actionable": sum(
+            1
+            for c in filtered_collisions
+            if c["status"] != "BUILT_OK" and not c["user_ignored"]
+        ),
+        "duplicate_names": sum(1 for d in filtered_duplicates if d["different_targets"]),
+        "duplicate_names_total": len(filtered_duplicates),
+        "followers_total": len(filtered_followers),
+        "followers_missing_morph": sum(
+            1 for f in filtered_followers if f["status"] != "OK"
+        ),
+        "unconverted_mods": len(filtered_unconverted),
+        "unconverted_meshes": sum(u["mesh_count"] for u in filtered_unconverted),
+        "orphans": len(orphans),
+        "ungrouped": len(filtered_ungrouped),
+        "warnings": len(warnings),
+        "warning_files": len(warning_files),
+    }
+
+    baseline = report.baseline.copy()
+    if "changed" in baseline:
+        baseline["changed"] = sum(bool(i.get("changes")) and not i["user_ignored"] for i in filtered_items)
+        baseline["followers"] = sum(bool(f.get("changed")) for f in filtered_followers)
+    return replace(report, separator_mode=mode, separator_filter=selected, summary=summary,
+                   items=items, collisions=collisions, duplicate_names=duplicate_names,
+                   followers=followers, unconverted_armors=unconverted_armors, orphans=orphans,
+                   warnings=warnings, ungrouped=ungrouped, baseline=baseline)

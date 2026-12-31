@@ -384,8 +384,8 @@ class BodySlideAuditTests(unittest.TestCase):
 
         # Followers audit
         foll = {f["mod_name"]: f for f in report.followers}
-        self.assertEqual(foll["Follower Missing Tri"]["status"], "MISSING_OBODY_MORPH")
-        self.assertEqual(foll["Follower With Tri"]["status"], "OK")
+        self.assertEqual(foll["Follower Missing Tri"]["status"], "UNVERIFIED")
+        self.assertEqual(foll["Follower With Tri"]["status"], "UNVERIFIED")
 
         # Unconverted armors: Unconverted flagged, Covered NOT flagged, BHUNP flagged with other-body note
         unconv = {u["mod_name"]: u for u in report.unconverted_armors}
@@ -465,7 +465,7 @@ class BodySlideAuditTests(unittest.TestCase):
         )
 
     def test_http_server_endpoints(self) -> None:
-        server = create_server(host="127.0.0.1", port=0)
+        server = create_server(host="127.0.0.1", port=0, ignore_store_path=self.root / "prefs.json")
         port = server.server_address[1]
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -501,7 +501,7 @@ class BodySlideAuditTests(unittest.TestCase):
             scan = post("/api/scan", {"mo2_dir": str(self.mo2_dir), "output_mods": ["BodySlide Output"]})
             self.assertGreaterEqual(scan["summary"]["needs_build"], 4)
 
-            exp = post("/api/export", {"helper_mod_name": "Web Helper"})
+            exp = post("/api/export", {"scan_id": scan["scan_id"], "helper_mod_name": "Web Helper"})
             self.assertTrue(Path(exp["xml_path"]).is_file())
         finally:
             server.shutdown()
@@ -526,6 +526,7 @@ class BodySlideAuditTests(unittest.TestCase):
   </SliderSet>
 </SliderSetInfo>""",
         )
+        _write_bin(mods / "DotNif Mod/CalienteTools/BodySlide/ShapeData/DotNif/gauntlets.nif")
         _write_bin(mods / "BodySlide Output" / "meshes/armor/dotnif/1stPersonGauntlets.nif_0.nif", mtime=now)
         _write_bin(mods / "BodySlide Output" / "meshes/armor/dotnif/1stPersonGauntlets.nif_1.nif", mtime=now)
         _write_bin(mods / "BodySlide Output" / "meshes/armor/dotnif/1stPersonGauntlets.nif.tri", mtime=now)
@@ -635,7 +636,7 @@ class BodySlideAuditTests(unittest.TestCase):
             self.assertIn("report", final_status)
             self.assertGreaterEqual(final_status["report"]["summary"]["unique_targets"], 1)
 
-            exp = post("/api/export", {"helper_mod_name": "Async Export Helper"})
+            exp = post("/api/export", {"scan_id": job_id, "helper_mod_name": "Async Export Helper"})
             self.assertTrue(Path(exp["xml_path"]).is_file())
         finally:
             server.shutdown()
@@ -740,7 +741,7 @@ class BodySlideAuditTests(unittest.TestCase):
             rename_slider_set(outside, "A", "b", "C", inst.mods_dir)
 
         # 4. HTTP POST /api/rename-sliderset renames Ninara + updates SliderGroups XML.
-        server = create_server(host="127.0.0.1", port=0)
+        server = create_server(host="127.0.0.1", port=0, ignore_store_path=self.root / "prefs.json")
         port = server.server_address[1]
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -760,7 +761,7 @@ class BodySlideAuditTests(unittest.TestCase):
                 except urllib.error.HTTPError as err:
                     return err.code, json.loads(err.read().decode("utf-8"))
 
-            code, _ = post("/api/scan", {"mo2_dir": str(self.mo2_dir), "output_mods": ["BodySlide Output"]})
+            code, scan = post("/api/scan", {"mo2_dir": str(self.mo2_dir), "output_mods": ["BodySlide Output"]})
             self.assertEqual(code, 200)
 
             nina_osp = mods / "Nether Ninara" / "CalienteTools/BodySlide/SliderSets/nws_nina.osp"
@@ -768,6 +769,7 @@ class BodySlideAuditTests(unittest.TestCase):
             bad_code, _ = post(
                 "/api/rename-sliderset",
                 {
+                    "scan_id": scan["scan_id"],
                     "osp_abs_path": str(nina_osp),
                     "old_name": "Nina Outfit 3BA",
                     "target_key": "meshes/actors/character/nws_nina/outfit/nwsninaoutfit",
@@ -779,6 +781,7 @@ class BodySlideAuditTests(unittest.TestCase):
             ok_code, ok_body = post(
                 "/api/rename-sliderset",
                 {
+                    "scan_id": scan["scan_id"],
                     "osp_abs_path": str(nina_osp),
                     "old_name": "Nina Outfit 3BA",
                     "target_key": "meshes/actors/character/nws_nina/outfit/nwsninaoutfit",
@@ -989,6 +992,8 @@ class BodySlideAuditTests(unittest.TestCase):
             mtime=old_t,
         )
 
+        for variant in ("kev1.nif", "kev2.nif"):
+            _write_bin(mods / "Kev Multi Option/CalienteTools/BodySlide/ShapeData/Kev" / variant)
         # Write built output matching ve1 shapes and slider names (ASCII fallback format).
         _write_bin(mods / "Kev Multi Option" / "CalienteTools/BodySlide/ShapeData/Kev/boots1.nif", mtime=old_t)
         _write_bin(mods / "Kev Multi Option" / "CalienteTools/BodySlide/ShapeData/Kev/boots2.nif", mtime=old_t)
@@ -1063,7 +1068,7 @@ class BodySlideAuditTests(unittest.TestCase):
             self.assertFalse(fancy["needs_build"])
             self.assertEqual(scan["summary"]["user_ignored"], 1)
 
-            exp = post("/api/export", {"helper_mod_name": "Ignore Export Helper"})
+            exp = post("/api/export", {"scan_id": scan["scan_id"], "helper_mod_name": "Ignore Export Helper"})
             tree = ET.parse(exp["xml_path"])
             all_members = {m.attrib["name"] for m in tree.getroot().findall(".//Member")}
             self.assertNotIn("Fancy Cuirass 3BA", all_members)
@@ -1077,297 +1082,6 @@ class BodySlideAuditTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join(timeout=2)
-
-    def test_genweights_preserves_dot_nif_and_parallaxgen_passthrough(self) -> None:
-        now = time.time()
-        mods = self.mo2_dir / "mods"
-        prof_path = self.mo2_dir / "profiles" / "OBody 3BA" / "modlist.txt"
-        prof_path.write_text("+JOJ - ParallaxGen Output\n+DotNif Mod\n" + prof_path.read_text(encoding="utf-8"), encoding="utf-8")
-
-        _write(
-            mods / "DotNif Mod" / "CalienteTools/BodySlide/SliderSets/dotnif.osp",
-            """<SliderSetInfo>
-  <SliderSet name="DotNif Gauntlets 3BA">
-    <DataFolder>DotNif</DataFolder>
-    <SourceFile>gauntlets.nif</SourceFile>
-    <OutputPath>meshes\\armor\\dotnif</OutputPath>
-    <OutputFile GenWeights="true">1stPersonGauntlets.nif</OutputFile>
-    <Slider name="Wrist" />
-  </SliderSet>
-</SliderSetInfo>""",
-        )
-        _write_bin(mods / "BodySlide Output" / "meshes/armor/dotnif/1stPersonGauntlets.nif_0.nif", mtime=now)
-        _write_bin(mods / "BodySlide Output" / "meshes/armor/dotnif/1stPersonGauntlets.nif_1.nif", mtime=now)
-        _write_bin(mods / "BodySlide Output" / "meshes/armor/dotnif/1stPersonGauntlets.nif.tri", mtime=now)
-
-        # ParallaxGen Output sits below BodySlide Output, overriding a built mesh and adding architecture mesh.
-        _write_bin(mods / "JOJ - ParallaxGen Output" / "meshes/armor/readyboots/boots_0.nif", mtime=now)
-        _write_bin(mods / "JOJ - ParallaxGen Output" / "meshes/architecture/whiterun/wall.nif", mtime=now)
-
-        inst = parse_mo2_ini(self.mo2_dir)
-        prof = load_profile(inst)
-        self.assertIn("JOJ - ParallaxGen Output", prof.auto_postprocess_mods)
-
-        cfg = ScanConfig(
-            output_mods=list(prof.auto_output_mods),
-            postprocess_mods=list(prof.auto_postprocess_mods),
-        )
-        report = run_audit(inst, profile_name=prof.profile_name, config=cfg, profile_data=prof)
-        items = {i["target_key"]: i for i in report.items}
-
-        # .nif suffix preserved when GenWeights="true"
-        dotnif = items["meshes/armor/dotnif/1stpersongauntlets.nif"]
-        self.assertEqual(dotnif["status"], "BUILT_OK")
-
-        # ParallaxGen Output does not shadow Ready Boots 3BA and does not create orphan alerts
-        self.assertEqual(items["meshes/armor/readyboots/boots"]["status"], "BUILT_OK")
-        orphan_paths = {o["rel_path"].lower() for o in report.orphans}
-        self.assertNotIn("meshes/architecture/whiterun/wall.nif", orphan_paths)
-
-    def test_progress_callback_and_browse_and_async_scan(self) -> None:
-        inst = parse_mo2_ini(self.mo2_dir)
-        prof = load_profile(inst)
-        events: list[dict] = []
-        run_audit(
-            inst,
-            profile_name=prof.profile_name,
-            config=ScanConfig(output_mods=list(prof.auto_output_mods)),
-            profile_data=prof,
-            progress_cb=events.append,
-        )
-        self.assertGreaterEqual(len(events), 4)
-        pcts = [e["percent"] for e in events]
-        self.assertEqual(pcts, sorted(pcts))
-        self.assertEqual(pcts[-1], 100.0)
-        phases = {e["phase"] for e in events}
-        self.assertIn("scanning_mods", phases)
-        self.assertIn("parsing_osps", phases)
-        self.assertIn("analyzing", phases)
-        self.assertIn("done", phases)
-
-        # Last MO2 dir persistence
-        store_path = self.root / "ignores_meta.json"
-        save_last_mo2_dir(self.mo2_dir, store_path=store_path)
-        self.assertEqual(load_last_mo2_dir(store_path=store_path), str(self.mo2_dir))
-
-        # Browse (picked + cancelled) and async scan polling
-        pick_responses = iter([str(self.mo2_dir), ""])
-        server = create_server(
-            host="127.0.0.1",
-            port=0,
-            ignore_store_path=store_path,
-            folder_picker=lambda _init: next(pick_responses),
-        )
-        port = server.server_address[1]
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        try:
-            base = f"http://127.0.0.1:{port}"
-
-            def post(endpoint: str, payload: dict) -> dict:
-                req = urllib.request.Request(
-                    f"{base}{endpoint}",
-                    data=json.dumps(payload).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
-                )
-                with urllib.request.urlopen(req) as resp:
-                    self.assertEqual(resp.status, 200)
-                    return json.loads(resp.read().decode("utf-8"))
-
-            with urllib.request.urlopen(f"{base}/api/state") as resp:
-                st_data = json.loads(resp.read().decode("utf-8"))
-                self.assertEqual(st_data["initial_mo2_dir"], str(self.mo2_dir))
-
-            picked = post("/api/browse", {"initial_dir": ""})
-            self.assertFalse(picked["cancelled"])
-            self.assertEqual(picked["path"], str(self.mo2_dir))
-
-            cancelled = post("/api/browse", {"initial_dir": str(self.mo2_dir)})
-            self.assertTrue(cancelled["cancelled"])
-            self.assertEqual(cancelled["path"], "")
-
-            job = post("/api/scan/start", {"mo2_dir": str(self.mo2_dir), "output_mods": ["BodySlide Output"]})
-            job_id = job["job_id"]
-            deadline = time.time() + 10
-            final_status = None
-            while time.time() < deadline:
-                with urllib.request.urlopen(f"{base}/api/scan/status?job_id={job_id}") as resp:
-                    status_data = json.loads(resp.read().decode("utf-8"))
-                if status_data["state"] == "done":
-                    final_status = status_data
-                    break
-                self.assertNotEqual(status_data["state"], "error", status_data.get("error"))
-                time.sleep(0.05)
-
-            self.assertIsNotNone(final_status)
-            self.assertEqual(final_status["percent"], 100.0)
-            self.assertIn("report", final_status)
-            self.assertGreaterEqual(final_status["report"]["summary"]["unique_targets"], 1)
-
-            exp = post("/api/export", {"helper_mod_name": "Async Export Helper"})
-            self.assertTrue(Path(exp["xml_path"]).is_file())
-        finally:
-            server.shutdown()
-            server.server_close()
-            thread.join(timeout=2)
-
-    def test_duplicate_names_detection_and_safe_renamer(self) -> None:
-        mods = self.mo2_dir / "mods"
-        prof_path = self.mo2_dir / "profiles" / "OBody 3BA" / "modlist.txt"
-        prof_path.write_text(
-            "+Kurone Nina\n+Nether Ninara\n+VCE Dup\n" + prof_path.read_text(encoding="utf-8"),
-            encoding="utf-8",
-        )
-
-        # Cross-mod duplicate name: Nina Outfit 3BA -> 2 different outputs
-        _write(
-            mods / "Kurone Nina" / "CalienteTools/BodySlide/SliderSets/nina.osp",
-            """<SliderSetInfo>
-  <SliderSet name="Nina Outfit 3BA">
-    <DataFolder>KuroneNina</DataFolder>
-    <SourceFile>nina.nif</SourceFile>
-    <OutputPath>meshes\\Nina Outfit Meshes</OutputPath>
-    <OutputFile GenWeights="true">deze-tg-1</OutputFile>
-    <Slider name="Breasts" />
-  </SliderSet>
-</SliderSetInfo>""",
-        )
-        _write_bin(mods / "Kurone Nina" / "CalienteTools/BodySlide/ShapeData/KuroneNina/nina.nif")
-        _write(
-            mods / "Nether Ninara" / "CalienteTools/BodySlide/SliderSets/nws_nina.osp",
-            """<SliderSetInfo>
-  <SliderSet name="Nina Outfit 3BA">
-    <DataFolder>NWSNina</DataFolder>
-    <SourceFile>nws.nif</SourceFile>
-    <OutputPath>meshes\\actors\\character\\NWS_Nina\\Outfit</OutputPath>
-    <OutputFile GenWeights="true">nwsNinaOutfit</OutputFile>
-    <Slider name="Breasts" />
-  </SliderSet>
-</SliderSetInfo>""",
-        )
-        _write_bin(mods / "Nether Ninara" / "CalienteTools/BodySlide/ShapeData/NWSNina/nws.nif")
-        _write(
-            mods / "Nether Ninara" / "CalienteTools/BodySlide/SliderGroups/Ninara.xml",
-            '<SliderGroups><Group name="Ninara 3BA"><Member name="Nina Outfit 3BA"/></Group></SliderGroups>',
-        )
-
-        # Same-file case-only duplicate: 0VCE_04f_SimpleOutfit vs 0VCE_04f_Simpleoutfit
-        vce_osp = mods / "VCE Dup" / "CalienteTools/BodySlide/SliderSets/vce.osp"
-        _write(
-            vce_osp,
-            """<SliderSetInfo>
-  <SliderSet name="0VCE_04f_SimpleOutfit">
-    <DataFolder>VCE</DataFolder>
-    <SourceFile>vce_f.nif</SourceFile>
-    <OutputPath>meshes\\vce\\f</OutputPath>
-    <OutputFile GenWeights="true">0VCE_04f_SimpleOutfit</OutputFile>
-    <Slider name="Weight" />
-  </SliderSet>
-  <SliderSet name="0VCE_04f_Simpleoutfit">
-    <DataFolder>VCE</DataFolder>
-    <SourceFile>vce_m.nif</SourceFile>
-    <OutputPath>meshes\\vce\\f</OutputPath>
-    <OutputFile GenWeights="true">0VCE_04m_Simpleoutfit</OutputFile>
-    <Slider name="Weight" />
-  </SliderSet>
-</SliderSetInfo>""",
-        )
-        _write_bin(mods / "VCE Dup" / "CalienteTools/BodySlide/ShapeData/VCE/vce_f.nif")
-        _write_bin(mods / "VCE Dup" / "CalienteTools/BodySlide/ShapeData/VCE/vce_m.nif")
-
-        # 1. Scan detects both duplicate-name conflicts with unique suggestions.
-        inst = parse_mo2_ini(self.mo2_dir)
-        prof = load_profile(inst)
-        report = run_audit(inst, profile_name=prof.profile_name, config=ScanConfig(output_mods=list(prof.auto_output_mods)), profile_data=prof)
-        dups = {d["name_lower"]: d for d in report.duplicate_names}
-        self.assertIn("nina outfit 3ba", dups)
-        self.assertTrue(dups["nina outfit 3ba"]["different_targets"])
-        self.assertIn("0vce_04f_simpleoutfit", dups)
-        self.assertTrue(dups["0vce_04f_simpleoutfit"]["different_targets"])
-        self.assertGreaterEqual(report.summary["duplicate_names"], 2)
-
-        items = {i["target_key"]: i for i in report.items}
-        self.assertTrue(items["meshes/actors/character/nws_nina/outfit/nwsninaoutfit"]["duplicate_name_conflict"])
-
-        # 2. Surgical same-file rename changes ONLY the targeted block and creates .bak.
-        res_vce = rename_slider_set(
-            osp_abs_path=vce_osp,
-            old_name="0VCE_04f_Simpleoutfit",
-            target_key="meshes/vce/f/0vce_04m_simpleoutfit",
-            new_name="0VCE_04f_Simpleoutfit (typo dup)",
-            mo2_mods_dir=inst.mods_dir,
-        )
-        self.assertTrue(Path(res_vce.osp_path + ".bak").is_file())
-        vce_text = vce_osp.read_text(encoding="utf-8")
-        self.assertIn('name="0VCE_04f_SimpleOutfit"', vce_text)
-        self.assertIn('name="0VCE_04f_Simpleoutfit (typo dup)"', vce_text)
-
-        # 3. Rejects path outside MO2 mods folder & duplicate name.
-        outside = self.root / "outside.osp"
-        _write(outside, "<SliderSetInfo></SliderSetInfo>")
-        with self.assertRaises(ValueError):
-            rename_slider_set(outside, "A", "b", "C", inst.mods_dir)
-
-        # 4. HTTP POST /api/rename-sliderset renames Ninara + updates SliderGroups XML.
-        server = create_server(host="127.0.0.1", port=0)
-        port = server.server_address[1]
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        try:
-            base = f"http://127.0.0.1:{port}"
-
-            def post(endpoint: str, payload: dict) -> tuple[int, dict]:
-                req = urllib.request.Request(
-                    f"{base}{endpoint}",
-                    data=json.dumps(payload).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
-                )
-                try:
-                    with urllib.request.urlopen(req) as resp:
-                        return resp.status, json.loads(resp.read().decode("utf-8"))
-                except urllib.error.HTTPError as err:
-                    return err.code, json.loads(err.read().decode("utf-8"))
-
-            code, _ = post("/api/scan", {"mo2_dir": str(self.mo2_dir), "output_mods": ["BodySlide Output"]})
-            self.assertEqual(code, 200)
-
-            nina_osp = mods / "Nether Ninara" / "CalienteTools/BodySlide/SliderSets/nws_nina.osp"
-            # Rejects renaming to an already-existing name
-            bad_code, _ = post(
-                "/api/rename-sliderset",
-                {
-                    "osp_abs_path": str(nina_osp),
-                    "old_name": "Nina Outfit 3BA",
-                    "target_key": "meshes/actors/character/nws_nina/outfit/nwsninaoutfit",
-                    "new_name": "Ready Boots 3BA",
-                },
-            )
-            self.assertEqual(bad_code, 400)
-
-            ok_code, ok_body = post(
-                "/api/rename-sliderset",
-                {
-                    "osp_abs_path": str(nina_osp),
-                    "old_name": "Nina Outfit 3BA",
-                    "target_key": "meshes/actors/character/nws_nina/outfit/nwsninaoutfit",
-                    "new_name": "NWS Nina Outfit 3BA",
-                },
-            )
-            self.assertEqual(ok_code, 200)
-            self.assertEqual(len(ok_body["modified_files"]), 2)  # .osp + SliderGroups .xml
-            grp_xml = (mods / "Nether Ninara" / "CalienteTools/BodySlide/SliderGroups/Ninara.xml").read_text(encoding="utf-8")
-            self.assertIn('name="NWS Nina Outfit 3BA"', grp_xml)
-
-            # Re-scan confirms zero duplicate-name conflicts remain!
-            _, rescan = post("/api/scan", {"mo2_dir": str(self.mo2_dir), "output_mods": ["BodySlide Output"]})
-            self.assertEqual(rescan["summary"]["duplicate_names"], 0)
-        finally:
-            server.shutdown()
-            server.server_close()
-            thread.join(timeout=2)
-
 
 if __name__ == "__main__":
     unittest.main()

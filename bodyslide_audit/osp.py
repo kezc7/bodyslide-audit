@@ -59,6 +59,8 @@ class SliderSetEntry:
     gender: str = "unknown"
     shape_names: tuple[str, ...] = ()
     slider_names: tuple[str, ...] = ()
+    osd_files: tuple[str, ...] = ()
+    source_files: tuple[tuple[str, float], ...] = ()
     source_missing: bool = False
     source_expected_rel: str = ""
 
@@ -180,6 +182,19 @@ def _extract_tag_text_regex(block: str, tag: str) -> tuple[str, str]:
     return match.group(1), match.group(2).strip()
 
 
+def _osd_paths(child: ET.Element, folder: str) -> tuple[str, ...]:
+    folders = {s.get("target"): s.get("DataFolder", folder) for s in child.findall("Shape")}
+    paths = set()
+    for data in child.iter("Data"):
+        target = data.get("target")
+        local = data.get("local", "").lower() in ("true", "1")
+        base = folder if local else folders.get(target, folder)
+        match = re.match(r"(.+?\.osd)(?:/|$)", (data.text or "").strip().replace("\\", "/"), re.I)
+        if match:
+            paths.add((base + "/" + match[1]).replace("\\", "/").lower().lstrip("/"))
+    return tuple(sorted(paths))
+
+
 def parse_osp_file(
     path: Path, mod: ModEntry, rel_path: str
 ) -> tuple[list[SliderSetEntry], list[ParseWarning]]:
@@ -272,6 +287,7 @@ def parse_osp_file(
                     osp_rel_path=rel_path,
                     osp_abs_path=path,
                     osp_mtime=osp_mtime,
+                    osd_files=_osd_paths(child, data_folder),
                     data_folder=data_folder,
                     source_file=source_file,
                     output_path=output_path,
@@ -348,6 +364,10 @@ def parse_osp_file(
                 osp_rel_path=rel_path,
                 osp_abs_path=path,
                 osp_mtime=osp_mtime,
+                osd_files=tuple(sorted(set(
+                    (data_folder + "/" + x).lower().replace("\\", "/").lstrip("/")
+                    for x in re.findall(r"<Data\b[^>]*>\s*([^<]+?\.osd)(?:[\\/]|<)", body, re.I)
+                ))),
                 data_folder=data_folder,
                 source_file=source_file,
                 output_path=output_path,

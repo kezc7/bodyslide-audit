@@ -209,6 +209,8 @@ def load_profile(instance: MO2Instance, profile_name: str | None = None) -> Prof
             )
         chosen = instance.profiles[0]
 
+    if chosen not in instance.profiles:
+        raise ValueError(f"Unknown MO2 profile: {chosen}")
     modlist_path = instance.profiles_dir / chosen / "modlist.txt"
     if not modlist_path.is_file():
         raise FileNotFoundError(f"Profile modlist.txt not found: {modlist_path}")
@@ -230,6 +232,9 @@ def load_profile(instance: MO2Instance, profile_name: str | None = None) -> Prof
         name = line[1:].strip()
         if not name:
             continue
+
+        if name in (".", "..") or Path(name).name != name:
+            raise ValueError(f"Invalid mod folder: {name}")
 
         # Detect separators BEFORE filtering disabled mods.
         if name.endswith("_separator"):

@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import html
 import re
+import xml.etree.ElementTree as ET
+
+from .storage import commit_edits
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -71,14 +74,6 @@ def _extract_block_target_key(body: str) -> str:
     return (f"{out_path}/{out_file}" if out_path else out_file).lower()
 
 
-def _write_backup_once(path: Path, raw_bytes: bytes) -> Path | None:
-    bak_path = path.with_suffix(path.suffix + ".bak")
-    if not bak_path.exists():
-        bak_path.write_bytes(raw_bytes)
-        return bak_path
-    return None
-
-
 def _escape_attr_value(val: str, quote: str) -> str:
     if quote == "'":
         return xml_escape(val, {"'": "&apos;"})
@@ -95,7 +90,7 @@ def _find_owning_mod_dir(osp_path: Path, mods_dir: Path) -> Path | None:
     return mods_dir / rel.parts[0]
 
 
-def _mod_still_has_name(mod_dir: Path, name: str) -> bool:
+def _mod_still_has_name(mod_dir: Path, name: str, renamed: Path, target: str) -> bool:
     ss_dir = mod_dir / "CalienteTools" / "BodySlide" / "SliderSets"
     if not ss_dir.is_dir():
         return False
@@ -109,7 +104,7 @@ def _mod_still_has_name(mod_dir: Path, name: str) -> bool:
     )
     for osp_file in ss_dir.rglob("*.osp"):
         entries, _ = parse_osp_file(osp_file, dummy_mod, str(osp_file.relative_to(mod_dir)))
-        if any(e.name == name for e in entries):
+        if any(e.name == name and (osp_file != renamed or e.target_key != target) for e in entries):
             return True
     return False
 
@@ -130,7 +125,10 @@ def rename_slider_set(
     XML files inside the same mod only if no other SliderSet in that mod still uses old_name.
     """
     mods_dir = Path(mo2_mods_dir).expanduser().resolve()
-    osp_path = Path(osp_abs_path).expanduser().resolve()
+    original_path = Path(osp_abs_path).expanduser().absolute()
+    osp_path = original_path.resolve()
+    if original_path != osp_path:
+        raise ValueError("Refusing to rename a linked project.")
 
     try:
         osp_path.relative_to(mods_dir)
@@ -189,39 +187,21 @@ def rename_slider_set(
         )
 
     new_text = text[: matched_span[0]] + replacement_text + text[matched_span[1] :]
-    bak_path = _write_backup_once(osp_path, raw_bytes)
-    osp_path.write_bytes(new_text.encode(encoding))
-
-    # Verify the modified .osp parses and contains the renamed entry.
-    dummy_mod = ModEntry(
-        name=osp_path.parent.name,
-        priority=0,
-        enabled=True,
-        unmanaged=False,
-        separator=None,
-        path=osp_path.parent,
-    )
-    verified_entries, _ = parse_osp_file(osp_path, dummy_mod, osp_path.name)
-    ok = any(e.name == new_clean and e.target_key == want_target for e in verified_entries)
-    if not ok:
-        # Restore original file immediately.
-        osp_path.write_bytes(raw_bytes)
-        raise RuntimeError(f"Post-write verification failed for {osp_path.name}; original file restored.")
-
-    modified_files = [str(osp_path)]
-    backup_files = [str(bak_path)] if bak_path is not None else []
+    root = ET.fromstring(new_text)
+    if not any(e.get("name") == new_clean for e in root.iter("SliderSet")):
+        raise ValueError("Cannot verify renamed SliderSet.")
+    edits = {osp_path: (raw_bytes, new_text.encode(encoding))}
 
     if update_mod_groups:
         mod_dir = _find_owning_mod_dir(osp_path, mods_dir)
-        if mod_dir is not None and not _mod_still_has_name(mod_dir, old_clean.strip()):
+        if mod_dir is not None and not _mod_still_has_name(mod_dir, old_clean.strip(), osp_path, want_target):
             sg_dir = mod_dir / "CalienteTools" / "BodySlide" / "SliderGroups"
             if sg_dir.is_dir():
                 for xml_file in sorted(sg_dir.rglob("*.xml")):
-                    try:
-                        xml_raw = xml_file.read_bytes()
-                        xml_text, xml_enc = _decode_preserving_encoding(xml_raw)
-                    except OSError:
-                        continue
+                    if xml_file.resolve() != xml_file:
+                        raise ValueError(f"Refusing linked group file: {xml_file}")
+                    xml_raw = xml_file.read_bytes()
+                    xml_text, xml_enc = _decode_preserving_encoding(xml_raw)
                     changed = False
 
                     def _replace_member(mm: re.Match[str]) -> str:
@@ -244,12 +224,11 @@ def rename_slider_set(
 
                     updated_xml = _MEMBER_TAG_RE.sub(_replace_member, xml_text)
                     if changed:
-                        xml_bak = _write_backup_once(xml_file, xml_raw)
-                        xml_file.write_bytes(updated_xml.encode(xml_enc))
-                        modified_files.append(str(xml_file))
-                        if xml_bak is not None:
-                            backup_files.append(str(xml_bak))
+                        ET.fromstring(updated_xml)
+                        edits[xml_file] = (xml_raw, updated_xml.encode(xml_enc))
 
+    backup_files = commit_edits(edits)
+    modified_files = [str(p) for p in edits]
     return RenameResult(
         old_name=old_clean,
         new_name=new_clean,

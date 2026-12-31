@@ -1,0 +1,63 @@
+{
+  "version": "1.0.0",
+  "source": "ca2cba0ee4f0fff3ea8f91dbc9f03f04ebb15827",
+  "packageSha256": "0028e64f68d7722c53b57f39ed86305e2831d58f69f2c4b95659118b88f4fa80",
+  "root": "bodyslide_audit/static/dovah",
+  "entries": [
+    {
+      "path": "assets/fonts/OFL-JetBrainsMono.txt",
+      "sha256": "403581b69dac5cff4079205e01c6b467e56af449ecbd7247693ddb1baafa005b",
+      "bytes": 4524
+    },
+    {
+      "path": "assets/fonts/OFL-Oxanium.txt",
+      "sha256": "062fa183baec494d989d5d848f78a5466a537033c40f1b7651c19ca5d140ab7c",
+      "bytes": 4383
+    },
+    {
+      "path": "assets/fonts/OFL-Rajdhani.txt",
+      "sha256": "078e327eb00525214cdce9780cfdf156141f137f1a095bec9798f470703d7d2d",
+      "bytes": 4727
+    },
+    {
+      "path": "assets/fonts/jetbrains-mono-latin-wght-normal.woff2",
+      "sha256": "18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e",
+      "bytes": 40404
+    },
+    {
+      "path": "assets/fonts/oxanium-latin-wght-normal.woff2",
+      "sha256": "3aa555c528430aab19bb2693dc206bab557767d3082dba66400784c9cc90cfbb",
+      "bytes": 14044
+    },
+    {
+      "path": "assets/fonts/rajdhani-latin-500-normal.woff2",
+      "sha256": "23afdb9b5b89b878fab04d80cc30bf41bb4f3f7e8be88e5f16a7cc7671cdb2dc",
+      "bytes": 15084
+    },
+    {
+      "path": "assets/fonts/rajdhani-latin-600-normal.woff2",
+      "sha256": "433a7007e4747a02a790167a6efa2625855f013970ba49b9b739a5d3db8b2601",
+      "bytes": 15732
+    },
+    {
+      "path": "assets/fonts/rajdhani-latin-700-normal.woff2",
+      "sha256": "5b7e4a6f97163c2636724d4de90304fc895653dcfe64c67a7a22f26331ca5c5f",
+      "bytes": 15688
+    },
+    {
+      "path": "implementations/css/dovah-fonts.css",
+      "sha256": "349814421a888740b00abee59a293359011ab9380dcaf84a84d93fc612989713",
+      "bytes": 1255
+    },
+    {
+      "path": "implementations/css/dovah-tokens.css",
+      "sha256": "1616ccdc5d94f1e9acf6fa7be6e1d00398f84ff15fa355b6934e4accd2acb0cd",
+      "bytes": 19181
+    },
+    {
+      "path": "implementations/css/dovah.css",
+      "sha256": "0846caaa75e060261bcd1df4fcbc96af0f646da36068ca1dcbbb8d89a1db9da4",
+      "bytes": 38640
+    }
+  ]
+}

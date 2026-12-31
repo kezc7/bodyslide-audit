@@ -1,0 +1,57 @@
+[size=5][b]BodySlide Audit[/b][/size]
+
+I download a modlist, add a few followers and some armour, then open BodySlide and realise I've forgotten what I actually need to build. That's why I made this.
+
+BodySlide Audit checks the enabled mods in your Mod Organizer 2 profile against your BodySlide output. It shows which projects need building, which files are winning in MO2 and which issues need a closer look. Pick the projects you want and export a group you can open in BodySlide.
+
+[size=4][b]New in 0.2.0 — What changed since my last build?[/b][/size]
+
+Once you're happy with your setup, click [b]Save baseline[/b]. Add your mods, discover the profile again and rescan using the same options. Click [b]Review changes[/b] to see new projects, changed sources and different winning files. Expand [b]Profile changes[/b] to see which mods were added or removed and which followers changed.
+
+For example, say your modlist already had a dozen outstanding builds before you added a new armour set. [b]Select changed builds only[/b] replaces the current queue with eligible builds that changed since your baseline. You can build the new pieces and leave those dozen older projects alone.
+
+Already installed your additions? You can scan without a baseline. If you keep your additions under an MO2 separator, try [b]Exact separator only[/b] or [b]From separator downward[/b].
+
+[size=4][b]What it checks[/b][/size]
+
+[list]
+[*][b]Missing builds[/b] — Outfits with missing output meshes, including weighted pairs and single-mesh projects.
+[*][b]OBody morphs[/b] — Built outfits that are missing an expected .tri file. An outfit missing both the mesh and the morph appears under Missing Output.
+[*][b]Standalone followers[/b] — Checks the winning body, hands and feet meshes for BODYTRI links and follows them to shared or dedicated morph files.
+[*][b]Conflicts[/b] — Shows projects competing for the same output path, duplicate SliderSet names and possible variant mismatches.
+[*][b]MO2 priority[/b] — Shows when another mod wins over your built files. Building to the same folder again can leave the same mod winning.
+[*][b]Project issues[/b] — Flags missing ShapeData, malformed .osp files, XML warnings, ungrouped projects and possible missing conversions.
+[*][b]Output review[/b] — Lists unmatched output files and offers an optional timestamp check for builds that may be out of date.
+[/list]
+
+[size=4][b]Installation and requirements[/b][/size]
+
+For Skyrim SE/AE modlists managed with [b]Mod Organizer 2[/b] on 64-bit Windows. Supports 3BA, TNG and HIMBO, with additional filters for CBBE, vanilla male, SOS and unclassified projects. You can turn off the OBody morph check if you don't use it.
+
+Download manually. Extract the whole ZIP to a writable tools folder outside MO2 and your game folder. Run [b]BodySlideAudit.exe[/b] directly. The dashboard opens in your browser and runs locally. Keep the console open while you use it, then close it when you're finished. No Python installation is needed.
+
+[b]Upgrading from 0.1.0?[/b] Close the old console first. Copy bodyslide_audit_ignores.json into the new folder to keep your ignores and last MO2 location. Keep bodyslide_baselines too if you already have one. If you've customised the old helper's XML or metadata, export under a fresh name and enable only the helper you intend to use.
+
+[size=4][b]From scan to Batch Build[/b][/size]
+
+1. Browse to the MO2 instance folder containing ModOrganizer.ini and click [b]Discover[/b].
+2. Check the profile and open [b]Scan options[/b]. Select the mod where BodySlide actually writes your meshes. Search for a custom output mod if needed and check whether you use Overwrite.
+3. Click [b]Scan Modlist[/b]. Review [b]Needs Build[/b], check conflicts and expand [b]File details[/b] to see individual paths.
+4. Check the selected total at the bottom. Searching keeps earlier selections, even if they're hidden. Use [b]Clear selection[/b] to start over.
+5. Click [b]Export helper XML[/b]. Press F5 in MO2 and enable [b]BodySlide Audit - Needs Build[/b], the default helper mod.
+6. Launch BodySlide through MO2. Use Group Filter to find the generated Needs Build groups for your body setup. For OBody, follow your modlist's zeroed preset instructions and tick [b]Build Morphs[/b]. Review the projects and output location before you click [b]Batch Build[/b].
+7. Rescan to check the results. Click [b]Update baseline[/b] when you're happy. A scan never replaces your baseline automatically.
+
+[size=4][b]What gets changed?[/b][/size]
+
+[b]Scanning[/b] reads your profile and loose files. Preferences and saved baselines stay beside the tool. You can use the report without exporting anything.
+
+[b]Export[/b] creates or refreshes a separate helper mod containing BodySlide groups. You enable the helper and run the build yourself. An empty selection leaves an existing helper untouched.
+
+[b]Rename[/b] is optional. It edits the installed project and matching group files after confirmation. It creates backups first. Keep those backups until you've checked the result in BodySlide.
+
+[size=4][b]A few things to bear in mind[/b][/size]
+
+The audit checks loose files. It can't see inside BSA archives, identify the exact preset used or prove morphs work in game. Variant matches are estimates. An unmatched file may still be used by the game, so check references before deleting anything.
+
+Changing separators or using Ignore and Restore reuses your last scan. Rescan after changing files or priorities. If you've added or removed mods, click Discover again first.

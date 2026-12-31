@@ -3,342 +3,72 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BodySlide Audit — MO2 + OBody (3BA / TNG)</title>
-<link rel="icon" type="image/x-icon" href="/favicon.ico">
-<link rel="icon" type="image/png" href="/icon.png">
-<style>
-  :root {
-    --bg: #0f131a;
-    --panel: #161b25;
-    --panel-2: #1c2330;
-    --border: #2a3446;
-    --text: #e6ebf5;
-    --muted: #8f9bb3;
-    --accent: #e5a94c;
-    --accent-dim: #3d2f18;
-    --danger: #f06565;
-    --danger-bg: #361a1e;
-    --warn: #f0b14c;
-    --warn-bg: #352815;
-    --info: #5aa9f0;
-    --info-bg: #16293d;
-    --ok: #4ec98f;
-    --ok-bg: #143226;
-    --purple: #b58af5;
-    --purple-bg: #291e3a;
-    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--font);
-    font-size: 13px;
-    line-height: 1.45;
-  }
-  header {
-    background: linear-gradient(180deg, #1a2130 0%, #131823 100%);
-    border-bottom: 1px solid var(--border);
-    padding: 14px 22px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-  }
-  header h1 {
-    margin: 0;
-    font-size: 17px;
-    font-weight: 650;
-    letter-spacing: 0.2px;
-    color: #fff;
-  }
-  header h1 span { color: var(--accent); }
-  .subtitle { color: var(--muted); font-size: 12px; margin-top: 2px; }
-  .container { max-width: 1440px; margin: 0 auto; padding: 16px 22px 96px; }
-  .panel {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 14px 16px;
-    margin-bottom: 14px;
-  }
-  .setup-row {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-    align-items: flex-end;
-  }
-  .field { display: flex; flex-direction: column; gap: 4px; }
-  .field.grow { flex: 1 1 340px; }
-  label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
-  input[type="text"], select {
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 7px 10px;
-    font-size: 13px;
-    font-family: var(--font);
-    outline: none;
-  }
-  input[type="text"]:focus, select:focus { border-color: var(--accent); }
-  button {
-    background: var(--panel-2);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 7px 14px;
-    font-size: 13px;
-    font-weight: 550;
-    cursor: pointer;
-    transition: background 0.12s, border-color 0.12s;
-  }
-  button:hover:not(:disabled) { border-color: var(--accent); background: #222b3b; }
-  button:disabled { opacity: 0.5; cursor: not-allowed; }
-  button.primary {
-    background: var(--accent);
-    color: #14110b;
-    border-color: var(--accent);
-  }
-  button.primary:hover:not(:disabled) { background: #f0b85e; }
-  .options-grid {
-    display: flex;
-    gap: 18px;
-    flex-wrap: wrap;
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--border);
-    align-items: flex-start;
-  }
-  .check-group { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-  .check-label {
-    display: inline-flex;
-    gap: 5px;
-    align-items: center;
-    font-size: 12px;
-    color: var(--text);
-    text-transform: none;
-    letter-spacing: 0;
-    cursor: pointer;
-  }
-  .output-mods-box {
-    max-height: 82px;
-    overflow-y: auto;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 6px 10px;
-    min-width: 260px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .banner {
-    padding: 10px 14px;
-    border-radius: 8px;
-    margin-bottom: 14px;
-    font-size: 12.5px;
-    border: 1px solid var(--border);
-  }
-  .banner.error { background: var(--danger-bg); border-color: var(--danger); color: #ffd4d4; }
-  .banner.success { background: var(--ok-bg); border-color: var(--ok); color: #d5f9e6; }
-  .banner.info { background: var(--info-bg); border-color: var(--info); color: #d4eaff; }
-  .kpis {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-    gap: 10px;
-    margin-bottom: 14px;
-  }
-  .kpi {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 11px 13px;
-    cursor: pointer;
-    transition: border-color 0.12s, transform 0.08s;
-  }
-  .kpi:hover { border-color: var(--accent); transform: translateY(-1px); }
-  .kpi .num { font-size: 22px; font-weight: 700; color: #fff; }
-  .kpi .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
-  .kpi.danger .num { color: var(--danger); }
-  .kpi.warn .num { color: var(--warn); }
-  .kpi.info .num { color: var(--info); }
-  .kpi.ok .num { color: var(--ok); }
-  .kpi.purple .num { color: var(--purple); }
-  .tabs {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 12px;
-  }
-  .tab {
-    background: transparent;
-    border: none;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    color: var(--muted);
-    padding: 8px 13px;
-    font-size: 13px;
-  }
-  .tab:hover { color: var(--text); background: transparent; border-color: transparent; }
-  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
-  .tab .cnt {
-    background: var(--panel-2);
-    color: var(--muted);
-    border-radius: 10px;
-    padding: 1px 7px;
-    font-size: 11px;
-    margin-left: 5px;
-  }
-  .tab.active .cnt { background: var(--accent-dim); color: var(--accent); }
-  .toolbar {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    align-items: center;
-    margin-bottom: 10px;
-  }
-  .toolbar input[type="text"] { min-width: 240px; }
-  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  th, td {
-    text-align: left;
-    padding: 8px 10px;
-    border-bottom: 1px solid #202837;
-    vertical-align: top;
-  }
-  th {
-    color: var(--muted);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    background: var(--panel-2);
-    position: sticky;
-    top: 0;
-  }
-  tr:hover td { background: rgba(255,255,255,0.02); }
-  .mono { font-family: var(--mono); font-size: 11.5px; color: #b9c4d8; word-break: break-all; }
-  .badge {
-    display: inline-block;
-    padding: 2px 7px;
-    border-radius: 4px;
-    font-size: 10.5px;
-    font-weight: 650;
-    letter-spacing: 0.3px;
-    white-space: nowrap;
-  }
-  .b-missing { background: var(--danger-bg); color: var(--danger); border: 1px solid #5c282e; }
-  .b-morph { background: var(--warn-bg); color: var(--warn); border: 1px solid #5e441c; }
-  .b-shadow { background: var(--purple-bg); color: var(--purple); border: 1px solid #49336d; }
-  .b-stale { background: var(--info-bg); color: var(--info); border: 1px solid #24486b; }
-  .b-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #1e523c; }
-  .b-fam { background: #222a3a; color: #cbd5e7; border: 1px solid var(--border); }
-  .card {
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 11px 13px;
-    margin-bottom: 10px;
-  }
-  .card-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 7px;
-    flex-wrap: wrap;
-  }
-  .cand-row {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    padding: 5px 8px;
-    border-radius: 5px;
-    margin-top: 3px;
-    background: rgba(0,0,0,0.2);
-    flex-wrap: wrap;
-  }
-  .cand-row input { cursor: pointer; }
-  .export-bar {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: #121721;
-    border-top: 1px solid var(--border);
-    padding: 10px 22px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 14px;
-    flex-wrap: wrap;
-    box-shadow: 0 -6px 24px rgba(0,0,0,0.4);
-  }
-  .muted { color: var(--muted); }
-  .hidden { display: none !important; }
-  .small { font-size: 11.5px; }
-  details summary { cursor: pointer; color: var(--accent); font-size: 12px; }
-  .empty { color: var(--muted); padding: 26px 12px; text-align: center; }
-  .progress-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 12px;
-    margin-bottom: 8px;
-  }
-  .progress-track {
-    width: 100%;
-    height: 10px;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    overflow: hidden;
-  }
-  .progress-fill {
-    height: 100%;
-    width: 0%;
-    background: linear-gradient(90deg, #c9862c 0%, var(--accent) 55%, #f5c878 100%);
-    transition: width 0.16s ease-out;
-  }
-  .progress-detail {
-    margin-top: 6px;
-    min-height: 16px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-</style>
+<title>BodySlide Audit · MO2 and OBody</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/dovah/implementations/css/dovah-tokens.css">
+<link rel="stylesheet" href="/dovah/implementations/css/dovah-fonts.css">
+<link rel="stylesheet" href="/dovah/implementations/css/dovah.css">
+<link rel="stylesheet" href="/audit.css">
 </head>
-<body>
+<body class="dv-root" data-dv-glow="off">
 <header>
-  <div style="display:flex;align-items:center;gap:12px;">
-    <img src="/icon.png" alt="BodySlide Audit" style="width:30px;height:30px;border-radius:7px;flex-shrink:0;">
-    <div>
-      <h1>BodySlide <span>Audit</span></h1>
-      <div class="subtitle">MO2 + OBody (Zeroed Sliders &amp; .tri Morphs) &middot; 3BA &amp; TNG</div>
+  <div class="mast">
+    <img src="/icon.png" width="54" height="54" alt="">
+    <div class="brand">
+      <h1 class="dv-wordmark">BodySlide <b>Audit</b></h1>
+      <div class="dv-label">A Dovah application</div>
     </div>
+    <span class="context">Skyrim Special Edition <span class="sep">/</span> MO2 &amp; OBody</span>
+    <span class="build mono">0.2.0</span>
+    <button class="dv-btn dv-btn--tertiary" type="button" id="about-open" aria-haspopup="dialog">About</button>
   </div>
-  <div id="scan-meta" class="muted small">Ready to scan an MO2 instance.</div>
 </header>
-
-<div class="container">
-  <div class="panel">
+<dialog id="about" aria-labelledby="about-title">
+  <div class="identity">
+    <img width="64" height="64" src="/icon.png" alt="">
+    <div><h2 id="about-title" class="dv-wordmark">BodySlide <b>Audit</b></h2>
+    <span class="dv-label">A Dovah application</span></div>
+  </div>
+  <p class="mono" id="version-info">BodySlide Audit 0.2.0 · DovahDesign 1.0.0</p>
+  <p>Published by DovahSuite<br>BodySlide Audit code © 2026 kezc7 · MIT licence</p>
+  <p>Scan your MO2 profile to review loose meshes and morphs. Rescan after changing files or priorities. Export creates a helper mod. Rename edits the installed project and matching group files.</p>
+  <p>For support, include your version, scan settings and the affected project. Remove personal paths before sharing a report.</p>
+  <a href="https://github.com/kezc7/bodyslide-audit/issues" target="_blank" rel="noopener noreferrer">Report an issue on GitHub ↗</a>
+  <details><summary>Third-party licences</summary>
+    <p>Local fonts · SIL Open Font License 1.1</p>
+    <div class="licences">
+      <a href="/dovah/assets/fonts/OFL-Oxanium.txt" target="_blank" rel="noopener">Oxanium</a>
+      <a href="/dovah/assets/fonts/OFL-Rajdhani.txt" target="_blank" rel="noopener">Rajdhani</a>
+      <a href="/dovah/assets/fonts/OFL-JetBrainsMono.txt" target="_blank" rel="noopener">JetBrains Mono</a>
+    </div>
+  </details>
+  <div class="about-actions"><span role="status" id="copy-result"></span>
+    <button class="dv-btn" id="copy-version">Copy version info</button>
+    <button id="about-close" class="dv-btn dv-btn--primary primary" autofocus>Close</button>
+  </div>
+</dialog>
+<main class="container">
+  <section class="dv-panel panel" id="settings" aria-labelledby="scope-title">
+    <div class="panel-head">
+      <h2 id="scope-title" class="dv-panel-title">Scan setup</h2>
+      <span id="scan-meta" role="status" class="muted">Choose a Mod Organizer 2 instance to begin.</span>
+    </div>
     <div class="setup-row">
-      <div class="field grow">
+      <div class="source-row">
+        <div class="field grow">
         <label for="mo2-dir">MO2 Instance Folder</label>
-        <input type="text" id="mo2-dir" placeholder="e.g. D:\Modlists\MySkyrimPack\MO2">
+        <input class="dv-field" type="text" id="mo2-dir" placeholder="e.g. D:\Modlists\MySkyrimPack\MO2">
       </div>
-      <button id="btn-browse" type="button" title="Open native Windows folder picker">Browse...</button>
-      <button id="btn-discover" type="button">Discover</button>
+      <button class="dv-btn" id="btn-browse" type="button" title="Open native Windows folder picker">Browse…</button>
+      <button class="dv-btn" id="btn-discover" type="button">Discover</button>
+      </div>
       <div class="field">
         <label for="profile-select">Profile</label>
-        <select id="profile-select"><option value="">(discover first)</option></select>
+        <select class="dv-select" id="profile-select"><option value="">(discover first)</option></select>
       </div>
       <div class="field">
         <label for="sep-mode">Separator Filter</label>
-        <select id="sep-mode">
+        <select class="dv-select" id="sep-mode">
           <option value="all">All enabled mods</option>
           <option value="from_separator_down">From separator downward</option>
           <option value="exact">Exact separator only</option>
@@ -346,43 +76,59 @@
       </div>
       <div class="field">
         <label for="sep-select">Separator</label>
-        <select id="sep-select" disabled><option value="">(none)</option></select>
+        <select class="dv-select" id="sep-select" disabled><option value="">(none)</option></select>
       </div>
-      <button id="btn-scan" class="primary" type="button">Scan Modlist</button>
+      <button id="btn-scan" class="dv-btn dv-btn--primary primary" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5M2 12h20"/></svg>Scan Modlist</button>
     </div>
 
-    <div class="options-grid">
+    <details id="scan-options" open>
+      <summary>Scan options <span id="options-summary" class="muted small"></span></summary>
+      <div class="options-grid">
       <div class="field">
-        <label>Output Mods (checked = prebuilt BodySlide output)</label>
+        <label for="output-search">Output mods</label>
+        <div style="display:flex;gap:6px">
+          <input class="dv-field" id="output-search" type="text" list="enabled-names" placeholder="Search all enabled mods" style="flex:1;min-width:0">
+          <datalist id="enabled-names"></datalist>
+          <button class="dv-btn" id="add-output">Add</button>
+        </div>
         <div id="output-mods-box" class="output-mods-box">
           <span class="muted small">Click Discover to list auto-detected output mods.</span>
         </div>
       </div>
       <div class="field">
-        <label>Body Families &amp; OBody Rules</label>
+        <span class="dv-label">Body families</span>
         <div class="check-group">
-          <label class="check-label"><input type="checkbox" id="opt-3ba" checked> 3BA</label>
-          <label class="check-label"><input type="checkbox" id="opt-cbbe" checked> CBBE fallback</label>
-          <label class="check-label"><input type="checkbox" id="opt-tng" checked> TNG</label>
-          <label class="check-label"><input type="checkbox" id="opt-himbo" checked> HIMBO</label>
-          <label class="check-label"><input type="checkbox" id="opt-male" checked> Male vanilla</label>
-          <label class="check-label"><input type="checkbox" id="opt-sos"> SOS</label>
-          <label class="check-label"><input type="checkbox" id="opt-unknown" checked> Unknown</label>
-          <label class="check-label"><input type="checkbox" id="opt-morphs" checked> Require OBody .tri</label>
-          <label class="check-label"><input type="checkbox" id="opt-stale"> Flag stale timestamps (mtime)</label>
-          <label class="check-label"><input type="checkbox" id="opt-overwrite" checked> Treat Overwrite as output</label>
+          <label class="check-label dv-choice"><input class="dv-check" type="checkbox" id="opt-3ba" checked> 3BA</label>
+          <label class="check-label dv-choice"><input class="dv-check" type="checkbox" id="opt-cbbe" checked> CBBE fallback</label>
+          <label class="check-label dv-choice"><input class="dv-check" type="checkbox" id="opt-tng" checked> TNG</label>
+          <label class="check-label dv-choice"><input class="dv-check" type="checkbox" id="opt-himbo" checked> HIMBO</label>
+          <label class="check-label dv-choice"><input class="dv-check" type="checkbox" id="opt-male" checked> Male vanilla</label>
+          <label class="check-label dv-choice"><input class="dv-check" type="checkbox" id="opt-sos"> SOS</label>
+          <label class="check-label dv-choice"><input class="dv-check" type="checkbox" id="opt-unknown" checked> Unknown</label>
+        </div>
+        <span class="dv-label">Output checks</span>
+        <div class="check-group">
+          <label class="check-label dv-choice"><input class="dv-check" type="checkbox" id="opt-morphs" checked> Require OBody .tri</label>
+          <label class="check-label dv-choice"><input class="dv-check" type="checkbox" id="opt-stale"> Flag stale outputs</label>
+          <label class="check-label dv-choice"><input class="dv-check" type="checkbox" id="opt-overwrite" checked> Treat Overwrite as output</label>
         </div>
         <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <label for="opt-ignore-kw" style="margin:0;">Extra ignore keywords</label>
-          <input type="text" id="opt-ignore-kw" placeholder="e.g. ube, nevernude" style="min-width:240px;padding:5px 8px;font-size:12px;">
+          <label for="opt-ignore-kw" style="margin:0;">Ignore keywords</label>
+          <input class="dv-field" type="text" id="opt-ignore-kw" placeholder="e.g. ube, nevernude" style="min-width:240px;">
         </div>
       </div>
     </div>
-  </div>
+    </details>
+  </section>
 
-  <div id="banner" class="banner hidden"></div>
+  <div id="banner" role="status" class="banner hidden"></div>
+  <section id="start-guide" aria-label="Audit workflow">
+    <div><span class="step">01</span><div><h2>Check your profile</h2><p>Choose the output mod BodySlide writes to. Include Overwrite if your builds land there.</p></div></div>
+    <div><span class="step">02</span><div><h2>Scan and review</h2><p>Save a baseline before adding outfits or followers. Use a separator to focus on your additions.</p></div></div>
+    <div><span class="step">03</span><div><h2>Build your selection</h2><p>Export the helper, then use Batch Build in BodySlide with Build Morphs enabled for OBody.</p></div></div>
+  </section>
 
-  <div id="scan-progress" class="panel hidden">
+  <div id="scan-progress" role="status" class="panel hidden">
     <div class="progress-head">
       <b id="prog-message">Scanning MO2 mods...</b>
       <span class="small muted"><span id="prog-pct">0%</span> &middot; <span id="prog-elapsed">0.0s</span></span>
@@ -394,24 +140,50 @@
   </div>
 
   <div id="results-area" class="hidden">
+    <div class="panel baseline">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div style="flex:1;min-width:230px">
+          <b id="baseline-summary">Profile baseline</b>
+          <div id="baseline-detail" class="muted small"></div>
+        </div>
+        <button class="dv-btn" id="show-changes">Review changes</button>
+        <button class="dv-btn" id="select-changes">Select changed builds only</button>
+        <button class="dv-btn" id="save-baseline">Save baseline</button>
+      </div>
+      <details id="mod-changes" style="margin-top:8px"><summary>Profile changes</summary><div id="mod-list" class="small"></div></details>
+    </div>
+    <div class="small muted" id="project-filter-note" hidden style="margin-bottom:8px"></div>
+    <div class="scope-tip muted">Switching separators uses the last scan and resets the selection. Rescan after changing files or MO2 priorities.</div>
     <div class="kpis" id="kpis"></div>
 
-    <div class="panel">
-      <div class="tabs" id="tabs">
-        <button class="tab active" data-tab="needs_build">Needs Build <span class="cnt" id="cnt-needs_build">0</span></button>
+    <div class="workspace">
+      <nav class="tabs" id="tabs" aria-label="Audit results">
+        <h2 class="dv-label">Audit results</h2>
+        <button class="tab active" data-tab="needs_build"><span id="project-label">Needs Build</span> <span class="cnt" id="cnt-needs_build">0</span></button>
         <button class="tab" data-tab="collisions">Collisions <span class="cnt" id="cnt-collisions">0</span></button>
         <button class="tab" data-tab="duplicate_names">Duplicate Names <span class="cnt" id="cnt-duplicate_names">0</span></button>
         <button class="tab" data-tab="followers">Followers (OBody) <span class="cnt" id="cnt-followers">0</span></button>
         <button class="tab" data-tab="unconverted">Missing Conversions <span class="cnt" id="cnt-unconverted">0</span></button>
-        <button class="tab" data-tab="shadowed_orphans">Shadowed &amp; Orphans <span class="cnt" id="cnt-shadowed_orphans">0</span></button>
-        <button class="tab" data-tab="warnings">Warnings &amp; Ungrouped <span class="cnt" id="cnt-warnings">0</span></button>
-      </div>
-
+        <button class="tab multi" data-tab="shadowed_orphans">
+          <span>Shadowed <span class="cnt" id="cnt-shadowed">0</span></span>
+          <span>Orphans <span class="cnt" id="cnt-orphans">0</span></span>
+        </button>
+        <button class="tab multi" data-tab="warnings">
+          <span>Broken sources <span class="cnt" id="cnt-broken">0</span></span>
+          <span>XML files with warnings <span class="cnt" id="cnt-warnings">0</span></span>
+          <span>Ungrouped <span class="cnt" id="cnt-ungrouped">0</span></span>
+        </button>
+      </nav>
+      <section class="panel results-panel" aria-labelledby="view-title">
+      <h2 class="dv-panel-title" id="view-title">Projects</h2>
       <div id="tab-needs_build">
         <div class="toolbar">
-          <input type="text" id="search-needs" placeholder="Filter by SliderSet, mod, output path...">
-          <select id="filter-status">
-            <option value="needs_build">Needs build (all issues)</option>
+          <input class="dv-field" type="text" id="search-needs" aria-label="Search projects" placeholder="Filter by SliderSet, mod, output path...">
+          <select class="dv-select" id="filter-status" aria-label="Project status">
+            <option value="needs_build">Needs build</option>
+            <option value="CHANGES">Since baseline</option>
+            <option value="VARIANT_MISMATCH">Possible variant mismatch</option>
+            <option value="VARIANT_UNVERIFIED">Variant unverified</option>
             <option value="MISSING_OUTPUT">Missing output (.nif)</option>
             <option value="MISSING_MORPH">Missing OBody morph (.tri)</option>
             <option value="SHADOWED_BY_MOD">Shadowed by mod</option>
@@ -419,19 +191,24 @@
             <option value="BROKEN_SOURCE">Broken .osp (missing ShapeData)</option>
             <option value="BUILT_OK">Built OK</option>
             <option value="IGNORED">Ignored by user</option>
-            <option value="ALL">Show all</option>
+            <option value="ALL">All active projects</option>
           </select>
-          <select id="filter-body">
+          <select class="dv-select" id="filter-body" aria-label="Body family">
             <option value="ALL">All body families</option>
             <option value="3ba">3BA</option>
             <option value="cbbe">CBBE</option>
             <option value="tng">TNG</option>
             <option value="himbo">HIMBO</option>
             <option value="male_vanilla">Male vanilla</option>
+            <option value="sos">SOS</option>
             <option value="unknown">Unknown</option>
           </select>
-          <button type="button" id="btn-sel-all">Select visible</button>
-          <button type="button" id="btn-sel-none">Clear selection</button>
+          <div class="selection-tools">
+          <span class="muted small" id="projects-shown"></span>
+          <button class="dv-btn" type="button" id="btn-sel-page" hidden>Select page</button>
+          <button class="dv-btn" type="button" id="btn-sel-all">Select all matching</button>
+          <button class="dv-btn" type="button" id="btn-sel-none">Clear selection</button>
+          </div>
         </div>
         <div id="needs-table-wrap"></div>
       </div>
@@ -442,25 +219,27 @@
       <div id="tab-unconverted" class="hidden"></div>
       <div id="tab-shadowed_orphans" class="hidden"></div>
       <div id="tab-warnings" class="hidden"></div>
+      </section>
     </div>
   </div>
-</div>
-
-<div class="export-bar">
-  <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-    <span class="small muted">Export Helper Mod:</span>
-    <input type="text" id="helper-mod-name" value="BodySlide Audit - Needs Build" style="min-width:250px;">
-    <span id="selection-count" class="small muted">0 SliderSets selected</span>
+</main>
+<footer class="export-bar hidden" id="export-bar">
+  <div class="export-inner">
+    <label for="helper-mod-name" class="dv-label">Helper mod</label>
+    <input class="dv-field" type="text" id="helper-mod-name" value="BodySlide Audit - Needs Build">
+    <span id="selection-count" role="status">0 SliderSets selected</span>
+    <button id="btn-export" class="dv-btn dv-btn--primary primary" type="button" disabled>Export helper XML</button>
   </div>
-  <div style="display:flex; align-items:center; gap:10px;">
-    <button id="btn-export" class="primary" type="button" disabled>Export [AUTO] Needs Build XML</button>
-  </div>
-</div>
+</footer>
 
 <script>
 (() => {
   const state = {
     report: null,
+    pages: {},
+    collisionFilter: 'actionable',
+    dupFilter: 'diff',
+    followerFilter: 'attention',
     selectedTargets: new Set(),
     collisionOverrides: {},
     outputModsAvailable: [],
@@ -496,7 +275,9 @@
       case 'STALE': return '<span class="badge b-stale">STALE</span>';
       case 'BROKEN_SOURCE': return '<span class="badge b-missing">BROKEN .OSP</span>';
       case 'BUILT_OK': return '<span class="badge b-ok">BUILT OK</span>';
-      case 'MISSING_OBODY_MORPH': return '<span class="badge b-morph">NO .TRI</span>';
+      case 'VARIANT_MISMATCH': return '<span class="badge b-morph">CHECK VARIANT</span>';
+      case 'VARIANT_UNVERIFIED': return '<span class="badge b-fam">UNCERTAIN</span>';
+      case 'OK': return '<span class="badge b-ok">LINKS FOUND</span>';
       default: return '<span class="badge b-fam">' + esc(status) + '</span>';
     }
   }
@@ -513,8 +294,16 @@
   }
 
   function updateSelectionCount() {
-    $('selection-count').textContent = state.selectedTargets.size + ' SliderSet' + (state.selectedTargets.size === 1 ? '' : 's') + ' selected';
-    $('btn-export').disabled = !state.report;
+    const total = state.selectedTargets.size;
+    const matching = state.view?.projects || [];
+    const selected = rows => rows.filter(i => state.selectedTargets.has(i.target_key)).length;
+    const shown = selected(matching);
+    const elsewhere = shown - selected(pageOf('projects', matching).rows);
+    const hidden = state.activeTab === 'needs_build' && total > shown ? ' · ' + (total - shown) + ' hidden by filters' : '';
+    $('selection-count').textContent = total + ' SliderSet' + (total === 1 ? '' : 's') + ' selected' + hidden +
+      (state.activeTab === 'needs_build' && elsewhere ? ' · ' + elsewhere + ' on other pages' : '');
+    $('btn-export').disabled = state.updating || !state.report || !state.selectedTargets.size;
+    $('selection-count').title = 'Search and filters do not clear existing selections.';
   }
 
   function renderOutputModCheckboxes(autoList, enabledList, postprocessList) {
@@ -526,13 +315,16 @@
       ...enabledList.filter(m => /\boutput\b/i.test(m) && !nonBsOutputRe.test(m))
     ])];
     state.outputModsAvailable = candidates;
+    state.enabledMods = enabledList;
+    $('enabled-names').innerHTML = enabledList.map(n => '<option value="' + esc(n) + '"></option>').join('');
+    $('output-search').value = '';
     state.postprocessMods = postprocessList || [];
     if (!candidates.length) {
       box.innerHTML = '<span class="muted small">No output mods auto-detected. Overwrite will be checked if enabled.</span>';
     } else {
       box.innerHTML = candidates.map(name => {
         const checked = autoSet.has(name.toLowerCase()) ? 'checked' : '';
-        return '<label class="check-label"><input type="checkbox" class="out-mod-cb" value="' + esc(name) + '" ' + checked + '> ' + esc(name) + '</label>';
+        return '<label class="check-label dv-choice"><input type="checkbox" class="dv-check out-mod-cb" value="' + esc(name) + '" ' + checked + '> ' + esc(name) + '</label>';
       }).join('');
     }
     if (state.postprocessMods.length) {
@@ -544,11 +336,36 @@
     return Array.from(document.querySelectorAll('.out-mod-cb:checked')).map(el => el.value);
   }
 
+  function setResults(ready) {
+    $('results-area').classList.toggle('hidden', !ready);
+    $('export-bar').classList.toggle('hidden', !ready);
+    $('btn-scan').classList.toggle('dv-btn--primary', !ready);
+    $('start-guide').classList.toggle('hidden', ready);
+  }
+
+  function invalidate() {
+    state.report = null;
+    state.view = null;
+    state.selectedTargets.clear();
+    state.collisionOverrides = {};
+    setResults(false);
+    $('scan-meta').textContent = 'Choose your profile and check the output settings.';
+    updateSelectionCount();
+    hideBanner();
+  }
+
+  function busy(active) {
+    $('settings').querySelectorAll('input,button,select').forEach(el => el.disabled = active);
+    if (!active) $('sep-select').disabled = $('sep-mode').value === 'all';
+  }
+
   async function discover(profileOverride) {
+    invalidate();
+    state.discovered = false;
     hideBanner();
     const mo2Dir = $('mo2-dir').value.trim();
     if (!mo2Dir) { showBanner('error', 'Enter your MO2 instance folder path first.'); return; }
-    $('btn-discover').disabled = true;
+    busy(true);
     try {
       const data = await postJson('/api/discover', { mo2_dir: mo2Dir, profile_name: profileOverride || '' });
       $('mo2-dir').value = data.mo2_dir;
@@ -565,15 +382,16 @@
         sepSel.innerHTML = '<option value="">(no separators)</option>';
         sepSel.disabled = true;
       }
+      state.discovered = true;
       renderOutputModCheckboxes(data.auto_output_mods, data.enabled_mods, data.auto_postprocess_mods);
       if (data.ignores && Array.isArray(data.ignores.keywords)) {
         $('opt-ignore-kw').value = data.ignores.keywords.join(', ');
       }
-      showBanner('info', 'Found profile <b>' + esc(data.selected_profile) + '</b> (' + data.enabled_mods.length + ' enabled mods, ' + data.auto_output_mods.length + ' auto-detected BodySlide output mod(s)).');
+      showBanner('info', 'Found profile <b>' + esc(data.selected_profile) + '</b> (' + data.enabled_mods.length + ' enabled mods, ' + data.auto_output_mods.length + ' detected output' + (data.auto_output_mods.length === 1 ? '' : 's') + ').');
     } catch (err) {
       showBanner('error', esc(err.message));
     } finally {
-      $('btn-discover').disabled = false;
+      busy(false);
     }
   }
 
@@ -584,18 +402,75 @@
       .filter(Boolean);
   }
 
-  async function toggleIgnoreTarget(targetKey, shouldIgnore) {
-    if (!state.report) return;
+  function scanLabel(report) {
+    const s = report.summary;
+    const scope = report.separator_mode === 'all' ? 'All enabled mods' :
+      (report.separator_mode === 'exact' ? 'Only ' : 'From ') + report.separator_filter;
+    const elapsed = report.scan_duration_ms < 1000 ? report.scan_duration_ms + ' ms' :
+      (report.scan_duration_ms / 1000).toFixed(1) + ' s';
+    $('scan-meta').textContent = report.profile_name + ' · Last scan ' + elapsed +
+      ' · ' + s.enabled_mods + ' mods · ' + s.total_slidersets + ' SliderSets · ' + s.ignored_slidersets +
+      ' excluded by scan rules · ' + scope + ' · ' + s.user_ignored + ' dismissed in scope';
+  }
+
+  function openProjects(report) {
+    state.report = report;
+    state.activeTab = 'needs_build';
+    state.pages = {};
+    state.collisionOverrides = {};
+    $('filter-status').value = 'needs_build';
+    $('search-needs').value = '';
+    $('filter-body').value = 'ALL';
+    state.selectedTargets = new Set(report.items.filter(i => eligible(i) && i.needs_build).map(i => i.target_key));
+    setResults(true);
+    $('scan-options').open = false;
+    const selected = getSelectedOutputMods();
+    if (report.include_overwrite) selected.push('Overwrite');
+    $('options-summary').textContent = 'Output · ' + (selected.join(' + ') || 'None selected');
+    scanLabel(report);
+    renderAll();
+  }
+
+  async function changeView(action, value) {
+    const current = state.report;
+    if (!current || state.updating) return;
+    const mode = $('sep-mode').value;
+    const separator = mode === 'all' ? null : $('sep-select').value;
+    if (action === 'separator' && mode !== 'all' && !separator) {
+      setResults(false);
+      $('btn-export').disabled = true;
+      $('scan-meta').textContent = 'Choose a separator to filter the last scan.';
+      return;
+    }
+    state.updating = true;
+    busy(true);
+    $('results-area').inert = true;
+    $('btn-export').disabled = true;
+    hideBanner();
     try {
-      await postJson('/api/ignores', {
-        mo2_dir: state.report.mo2_dir,
-        profile_name: state.report.profile_name,
-        action: shouldIgnore ? 'ignore_target' : 'restore_target',
-        value: targetKey,
-      });
-      await runScan();
+      const data = await postJson('/api/view', {scan_id:current.scan_id, action, value,
+        separator_mode:mode, separator_filter:separator});
+      if (current !== state.report) return;
+      if (action === 'separator') {
+        openProjects(data);
+      } else {
+        const {item, ...patch} = data;
+        const items = current.items.map(i => i.target_key === value ? item : i);
+        const collisions = current.collisions.map(c => c.target_key === value ?
+          {...c, user_ignored:item.user_ignored, candidates:item.candidates} : c);
+        state.report = {...current, ...patch, items, collisions};
+        if (item.user_ignored) state.selectedTargets.delete(value);
+        scanLabel(state.report);
+        renderAll();
+      }
     } catch (err) {
-      showBanner('error', 'Failed to update ignore list: ' + esc(err.message));
+      invalidate();
+      showBanner('error', 'Could not refresh this view. ' + esc(err.message) + ' Scan again.');
+    } finally {
+      busy(false);
+      $('results-area').inert = false;
+      state.updating = false;
+      updateSelectionCount();
     }
   }
 
@@ -628,19 +503,64 @@
     }
   }
 
+  // A regular browser tab owns its visibility. The server continues the scan independently.
+  async function pollScan(jobId, delay) {
+    for (;;) {
+      const controller = new AbortController();
+      const {signal} = controller;
+      const paused = () => controller.abort();
+      document.addEventListener('visibilitychange', paused, {signal});
+      window.addEventListener('pagehide', paused, {signal});
+      try {
+        if (document.visibilityState !== 'visible') {
+          await new Promise(resolve => {
+            signal.addEventListener('abort', resolve, {once:true});
+            window.addEventListener('pageshow', resolve, {signal,once:true});
+          });
+          delay = 0;
+          continue;
+        }
+        if (delay) {
+          await new Promise(resolve => {
+            const timer = setTimeout(resolve, delay);
+            signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, {once:true});
+          });
+          delay = 0;
+          if (signal.aborted) continue;
+        }
+        const res = await fetch('/api/scan/status?job_id=' + encodeURIComponent(jobId), {signal});
+        const st = await res.json();
+        if (signal.aborted) continue;
+        if (!res.ok) throw new Error(st.error || ('HTTP ' + res.status));
+        return st;
+      } catch (err) {
+        if (!signal.aborted) throw err;
+        delay = 0;
+      } finally {
+        controller.abort();
+      }
+    }
+  }
+
   async function runScan() {
+    invalidate();
+    if (!state.discovered) await discover();
+    if (!state.discovered) return;
     hideBanner();
+    busy(true);
     const mo2Dir = $('mo2-dir').value.trim();
-    if (!mo2Dir) { showBanner('error', 'Enter or browse to your MO2 instance folder path first.'); return; }
+    if (!mo2Dir) { busy(false); showBanner('error', 'Enter or browse to your MO2 instance folder path first.'); return; }
     $('btn-scan').disabled = true;
     $('btn-browse').disabled = true;
     $('btn-discover').disabled = true;
-    $('scan-meta').textContent = 'Scanning MO2 VFS...';
+    $('start-guide').classList.add('hidden');
+    $('scan-meta').textContent = 'Scanning MO2 files…';
     $('scan-progress').classList.remove('hidden');
     updateProgressUI(1, 'Starting scan...', mo2Dir, 0);
     const localStart = performance.now();
     try {
       const payload = {
+        dashboard: true,
         mo2_dir: mo2Dir,
         profile_name: $('profile-select').value || undefined,
         output_mods: getSelectedOutputMods(),
@@ -660,11 +580,10 @@
       };
       const started = await postJson('/api/scan/start', payload);
       const jobId = started.job_id;
-      let report = null;
+      let report = null, delay = 0;
       while (true) {
-        const res = await fetch('/api/scan/status?job_id=' + encodeURIComponent(jobId));
-        const st = await res.json();
-        if (!res.ok) throw new Error(st.error || ('HTTP ' + res.status));
+        const st = await pollScan(jobId, delay);
+        delay = 180;
         const elapsed = typeof st.elapsed_ms === 'number' ? st.elapsed_ms : (performance.now() - localStart);
         updateProgressUI(st.percent || 0, st.message || 'Scanning...', st.detail || '', elapsed);
         if (st.state === 'done') {
@@ -674,111 +593,208 @@
         if (st.state === 'error') {
           throw new Error(st.error || st.message || 'Scan failed');
         }
-        await new Promise(resolve => setTimeout(resolve, 180));
       }
-      state.report = report;
-      state.collisionOverrides = {};
-      state.selectedTargets = new Set(
-        report.items.filter(i => i.in_separator_filter && i.needs_build && !i.user_ignored).map(i => i.target_key)
-      );
-      $('results-area').classList.remove('hidden');
-      $('scan-meta').textContent = 'Profile "' + report.profile_name + '" scanned in ' + (report.scan_duration_ms / 1000).toFixed(1) + 's (' + report.summary.enabled_mods + ' mods, ' + report.summary.total_slidersets + ' SliderSets, ' + report.summary.ignored_slidersets + ' ignored, ' + (report.summary.user_ignored || 0) + ' dismissed).';
-      renderAll();
-      updateSelectionCount();
+      openProjects(report);
       $('scan-progress').classList.add('hidden');
     } catch (err) {
+      $('start-guide').classList.remove('hidden');
       $('scan-meta').textContent = 'Scan failed.';
       $('scan-progress').classList.add('hidden');
       showBanner('error', esc(err.message));
     } finally {
+      busy(false);
       $('btn-scan').disabled = false;
       $('btn-browse').disabled = false;
       $('btn-discover').disabled = false;
     }
   }
 
+  function renderBaseline() {
+    const b = state.report.baseline;
+    const ready = !!b.date;
+    const {changed, changedFollowers} = state.view;
+    $('baseline-summary').textContent = ready
+      ? changed.length + ' changed targets · ' + changedFollowers.length + ' changed follower entries'
+      : 'Profile baseline';
+    $('baseline-detail').textContent = b.warning || (ready
+      ? 'Compared with ' + new Date(b.date).toLocaleString() + ' · ' + b.new_mods.length + ' mods added · ' + b.removed_mods.length + ' removed'
+      : 'Save a known-good scan before adding outfits or followers. Scans never replace it automatically.');
+    $('show-changes').hidden = $('select-changes').hidden = !ready;
+    $('mod-changes').hidden = !ready;
+    $('save-baseline').textContent = b.exists ? 'Update baseline' : 'Save baseline';
+    $('save-baseline').disabled = !state.report.items.length;
+    if (ready) {
+      $('mod-list').innerHTML = [['Added', b.new_mods], ['Removed', b.removed_mods], ['Removed targets', b.removed_targets],
+        ['Changed followers', changedFollowers.map(f => f.mod_name)]]
+        .map(([name, values]) => '<p><b>' + name + '</b> ' + (values.map(esc).join(', ') || 'None') + '</p>').join('');
+    }
+  }
+
+  function eligible(i) {
+    return i.in_separator_filter && !i.user_ignored && !i.source_missing && !i.duplicate_name_conflict
+      && !['BROKEN_SOURCE','SHADOWED_BY_MOD'].includes(i.status);
+  }
+
+  function effective(i) {
+    const chosen = state.collisionOverrides[i.target_key];
+    const c = chosen && i.candidates.find(x => x.name === chosen);
+    if (!c) return i;
+    const row = {...i, ...c, status:c.candidate_status};
+    row.needs_build = eligible(row) && ['MISSING_OUTPUT','MISSING_MORPH','STALE'].includes(row.status);
+    return row;
+  }
+
+  function dashboardView(r) {
+    const scoped = i => i.in_separator_filter && !i.user_ignored;
+    const effectiveRows = r.items.map(effective);
+    const targets = new Map(effectiveRows.map(i => [i.target_key, i]));
+    const active = effectiveRows.filter(scoped);
+    const query = $('search-needs').value?.trim().toLowerCase();
+    const family = $('filter-body').value || 'ALL';
+    const status = $('filter-status').value || 'needs_build';
+    const matchesSearch = i => (!family || family === 'ALL' || i.body_family === family) &&
+      (!query || [i.name, i.mod_name, i.target_base_rel, i.separator, ...(i.groups || [])].join(' ').toLowerCase().includes(query));
+    const matching = active.filter(matchesSearch);
+    const byStatus = {
+      needs_build: matching.filter(i => i.needs_build),
+      CHANGES: matching.filter(i => i.changes?.length),
+      IGNORED: effectiveRows.filter(i => i.in_separator_filter && i.user_ignored && matchesSearch(i)),
+      ALL: matching,
+    };
+    for (const code of ['MISSING_OUTPUT','MISSING_MORPH','BUILT_OK','VARIANT_MISMATCH',
+                        'VARIANT_UNVERIFIED','STALE','BROKEN_SOURCE','SHADOWED_BY_MOD']) {
+      byStatus[code] = matching.filter(i => i.status === code);
+    }
+    const allCols = r.collisions.filter(c => c.in_separator_filter && !targets.get(c.target_key)?.user_ignored)
+      .map(c => ({...c, status: targets.get(c.target_key)?.status ?? c.status}));
+    const collisions = allCols.filter(c => state.collisionFilter === 'cross_mod' ? !c.is_same_mod
+      : state.collisionFilter === 'all' || c.status !== 'BUILT_OK');
+    const allGroups = r.duplicate_names.filter(g => g.has_visible_entry);
+    const duplicates = allGroups.filter(g => state.dupFilter === 'all' || g.different_targets);
+    const allFollowers = r.followers.filter(scoped).sort((a,b) => Number(!!b.changed) - Number(!!a.changed));
+    const followers = allFollowers.filter(f => state.followerFilter === 'all' || f.status !== 'OK');
+    return {
+      active, byStatus, projects: byStatus[status], status, query, family, allCols, collisions, allGroups, duplicates,
+      allFollowers, followers, conversions: r.unconverted_armors.filter(scoped),
+      changed: active.filter(i => i.changes?.length),
+      changedFollowers: allFollowers.filter(f => f.changed),
+      shadowed: active.filter(i => i.status === 'SHADOWED_BY_MOD'),
+      broken: active.filter(i => i.status === 'BROKEN_SOURCE'),
+      ungrouped: active.filter(i => !i.groups.length),
+      warnings: r.warning_files, orphans: r.orphans,
+    };
+  }
+
   function renderAll() {
-    const r = state.report;
-    if (!r) return;
-    const s = r.summary;
-
+    if (!state.report) return;
+    const v = state.view = dashboardView(state.report);
+    renderBaseline();
+    const filters = [v.query && '“' + v.query + '”', v.family !== 'ALL' && v.family.toUpperCase()].filter(Boolean);
+    $('project-filter-note').hidden = !filters.length;
+    $('project-filter-note').textContent = 'Project counts filtered by ' + filters.join(' · ') + '. Other tabs keep their own filters.';
+    const project = (label, filter, color) => ({
+      label, filter, tab: 'needs_build', count: v.byStatus[filter].length, color,
+    });
     const kpiDefs = [
-      { cls: s.needs_build ? 'danger' : 'ok', num: s.needs_build, lbl: 'Needs Build', tab: 'needs_build' },
-      { cls: s.missing_output ? 'danger' : 'ok', num: s.missing_output, lbl: 'Missing Output', tab: 'needs_build' },
-      { cls: s.missing_morph ? 'warn' : 'ok', num: s.missing_morph, lbl: 'Missing OBody .tri', tab: 'needs_build' },
-      { cls: s.collisions ? 'warn' : 'ok', num: s.collisions, lbl: 'Collisions', tab: 'collisions' },
-      { cls: s.duplicate_names ? 'warn' : 'ok', num: s.duplicate_names || 0, lbl: 'Duplicate Names', tab: 'duplicate_names' },
-      { cls: s.followers_missing_morph ? 'warn' : 'ok', num: s.followers_missing_morph, lbl: 'Followers No .tri', tab: 'followers' },
-      { cls: s.unconverted_mods ? 'info' : 'ok', num: s.unconverted_mods, lbl: 'Unconverted Mods', tab: 'unconverted' },
-      { cls: s.shadowed ? 'purple' : 'ok', num: s.shadowed, lbl: 'Shadowed Outputs', tab: 'shadowed_orphans' },
-      { cls: 'ok', num: s.built_ok, lbl: 'Built OK', tab: 'needs_build' },
+      project('Needs Build', 'needs_build', 'danger'),
+      project('Missing Output', 'MISSING_OUTPUT', 'danger'),
+      project('Missing OBody .tri', 'MISSING_MORPH', 'warn'),
+      project('Check Variant', 'VARIANT_MISMATCH', 'warn'),
+      project('Uncertain Variant', 'VARIANT_UNVERIFIED', 'info'),
+      {label: {actionable:'Collisions to check', cross_mod:'Cross-mod collisions', all:'All collisions'}[state.collisionFilter],
+        count:v.collisions.length, tab:'collisions', color:'warn'},
+      {label: state.dupFilter === 'all' ? 'All duplicate names' : 'Duplicate conflicts',
+        count:v.duplicates.length, tab:'duplicate_names', color:'warn'},
+      {label: state.followerFilter === 'all' ? 'All followers' : 'Followers to check',
+        count:v.followers.length, tab:'followers', color: v.followers.some(f => f.status !== 'OK') ? 'warn' : 'info'},
+      {label:'Unconverted Mods', count:v.conversions.length, tab:'unconverted', color:'info'},
+      {label:'Shadowed Outputs', count:v.shadowed.length, tab:'shadowed_orphans', color:'purple'},
+      project('Built OK', 'BUILT_OK', 'ok'),
     ];
+    const focusedTile = Array.from(document.querySelectorAll('.kpi')).indexOf(document.activeElement);
     $('kpis').innerHTML = kpiDefs.map(k =>
-      '<div class="kpi ' + k.cls + '" data-goto="' + k.tab + '"><div class="num">' + k.num + '</div><div class="lbl">' + esc(k.lbl) + '</div></div>'
+      '<button type="button" class="kpi ' + (k.count ? k.color : 'ok') + '" data-goto="' + k.tab + '"><div class="num">' +
+      k.count + '</div><div class="lbl">' + esc(k.label) + '</div></button>'
     ).join('');
-    document.querySelectorAll('.kpi').forEach(el => {
-      el.addEventListener('click', () => switchTab(el.dataset.goto));
+    document.querySelectorAll('.kpi').forEach((el, index) => {
+      el.addEventListener('click', () => {
+        const k = kpiDefs[index];
+        if (k.filter) {
+          state.pages.projects = 0;
+          $('filter-status').value = k.filter;
+          state.activeTab = k.tab;
+          renderAll();
+        } else switchTab(k.tab);
+      });
     });
 
-    $('cnt-needs_build').textContent = s.needs_build;
-    $('cnt-collisions').textContent = (s.collisions_actionable ?? s.collisions) + (s.collisions_actionable !== undefined && s.collisions_actionable !== s.collisions ? '/' + s.collisions : '');
-    $('cnt-duplicate_names').textContent = (s.duplicate_names ?? 0) + (s.duplicate_names_total !== undefined && s.duplicate_names_total !== s.duplicate_names ? '/' + s.duplicate_names_total : '');
-    $('cnt-followers').textContent = s.followers_missing_morph + '/' + s.followers_total;
-    $('cnt-unconverted').textContent = s.unconverted_mods;
-    $('cnt-shadowed_orphans').textContent = s.shadowed + s.orphans;
-    $('cnt-warnings').textContent = s.warnings + s.ungrouped + (s.broken_source || 0);
-
-    renderNeedsBuild();
-    renderCollisions();
-    renderDuplicateNames();
-    renderFollowers();
-    renderUnconverted();
-    renderShadowedOrphans();
-    renderWarnings();
+    if (focusedTile >= 0) document.querySelectorAll('.kpi')[focusedTile].focus({preventScroll:true});
+    $('project-label').textContent = v.status === 'needs_build' ? 'Needs Build' : 'Projects';
+    for (const [id, rows] of Object.entries({
+      needs_build:v.projects, collisions:v.collisions, duplicate_names:v.duplicates,
+      followers:v.followers, unconverted:v.conversions, shadowed:v.shadowed, orphans:v.orphans,
+      broken:v.broken, warnings:v.warnings, ungrouped:v.ungrouped,
+    })) {
+      $('cnt-' + id).textContent = rows.length;
+    }
+    switchTab(state.activeTab);
   }
 
-  function getFilteredNeedsRows() {
-    const r = state.report;
-    if (!r) return [];
-    const q = $('search-needs').value.trim().toLowerCase();
-    const st = $('filter-status').value;
-    const bf = $('filter-body').value;
-    return r.items.filter(i => {
-      if (!i.in_separator_filter) return false;
-      if (st === 'IGNORED') {
-        if (!i.user_ignored) return false;
-      } else if (st === 'needs_build') {
-        if (!i.needs_build || i.user_ignored) return false;
-      } else if (st !== 'ALL') {
-        if (i.user_ignored || i.status !== st) return false;
-      }
-      if (bf !== 'ALL' && i.body_family !== bf) return false;
-      if (q) {
-        const hay = (i.name + ' ' + i.mod_name + ' ' + i.target_base_rel + ' ' + (i.separator || '') + ' ' + i.groups.join(' ')).toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
+  const PAGE_SIZE = 100;
+  function pageOf(key, rows) {
+    const pages = Math.ceil(rows.length / PAGE_SIZE);
+    const index = Math.max(0, Math.min(state.pages[key] || 0, pages - 1));
+    state.pages[key] = index;
+    if (pages <= 1) return {rows, nav:'', start:0};
+    const start = index * PAGE_SIZE;
+    const end = Math.min(start + PAGE_SIZE, rows.length);
+    const nav = '<div class="toolbar small pager" data-list="' + key + '">' +
+      '<span>Showing ' + (start + 1) + '–' + end + ' of ' + rows.length + '</span>' +
+      '<button class="dv-btn" type="button" data-step="-1"' + (!index ? ' disabled' : '') + '>Previous</button>' +
+      '<label>Page <select class="dv-select" aria-label="' + key + ' page">' +
+      Array.from({length:pages}, (_, i) => '<option value="' + i + '"' + (i === index ? ' selected' : '') + '>' +
+        (i + 1) + '</option>').join('') + '</select> of ' + pages + '</label>' +
+      '<button class="dv-btn" type="button" data-step="1"' + (index === pages-1 ? ' disabled' : '') + '>Next</button></div>';
+    return {rows:rows.slice(start,end), nav, start};
   }
+
+  function turnPage(event) {
+    const pager = event.target.closest('.pager');
+    if (!pager) return;
+    const key = pager.dataset.list;
+    if (event.type === 'click' && event.target.dataset.step) {
+      state.pages[key] += Number(event.target.dataset.step);
+    } else if (event.type === 'change' && event.target.tagName === 'SELECT') {
+      state.pages[key] = Number(event.target.value);
+    } else return;
+    switchTab(state.activeTab);
+  }
+  $('results-area').addEventListener('click', turnPage);
+  $('results-area').addEventListener('change', turnPage);
 
   function renderNeedsBuild() {
-    const rows = getFilteredNeedsRows();
+    const {rows, nav} = pageOf('projects', state.view.projects);
+    $('btn-sel-page').hidden = !nav;
+    $('projects-shown').textContent = nav ? state.view.projects.length + ' matching' : rows.length + ' shown';
     const wrap = $('needs-table-wrap');
     if (!rows.length) {
       wrap.innerHTML = '<div class="empty">No matching SliderSets.</div>';
       return;
     }
     const html = ['<table><thead><tr>',
-      '<th style="width:28px;"></th><th>Status</th><th>SliderSet</th><th>Body</th><th>MO2 Mod (Separator)</th><th>Output / Missing Detail</th><th style="width:76px;"></th>',
+      '<th></th><th>Status</th><th>SliderSet</th><th>Body</th><th>Mod / Separator</th><th>Output path</th><th></th>',
       '</tr></thead><tbody>'];
     for (const i of rows) {
       const checked = state.selectedTargets.has(i.target_key) ? 'checked' : '';
-      const activeName = state.collisionOverrides[i.target_key] || i.name;
-      const details = [];
-      if (i.detected_built_name) details.push('Matched on disk: ' + i.detected_built_name);
+      const activeName = i.name;
+      const details = [...(i.changes || [])];
+      if (i.detected_built_name) details.push('Likely installed variant: ' + i.detected_built_name);
+      if (i.status === 'VARIANT_UNVERIFIED') details.push('Files exist. Check the project in Collisions before rebuilding.');
+      if (i.status === 'VARIANT_MISMATCH') details.push('Review the preferred conversion before rebuilding.');
       if (i.duplicate_name_conflict && i.duplicate_name_others && i.duplicate_name_others.length) {
         details.push('Duplicate SliderSet name (BodySlide drops one): ' + i.duplicate_name_others.join('; '));
       }
+      if (i.duplicate_name_conflict && !i.duplicate_name_others.length) details.push('Resolve duplicate name first');
       if (i.source_missing) details.push('Missing ShapeData: ' + (i.source_expected_rel || 'source .nif'));
       if (i.missing_nifs.length) details.push('Missing NIF: ' + i.missing_nifs.join(', ') + (i.has_prebuilt_in_vfs ? ' (prebuilt exists in source mod)' : ' (no prebuilt mesh!)'));
       if (i.missing_tri) details.push('Missing .tri: ' + i.missing_tri);
@@ -786,24 +802,28 @@
       if (i.status === 'STALE') details.push('Source .osp/ShapeData newer than built output');
       const statusHtml = (i.user_ignored ? '<span class="badge b-fam">IGNORED</span> ' : '') +
         statusBadge(i.status) +
-        (i.duplicate_name_conflict ? ' <button type="button" class="badge b-morph btn-goto-dups" style="cursor:pointer;" title="BodySlide drops duplicate SliderSet names — click to rename">DUP NAME</button>' : '') +
+        (i.duplicate_name_conflict ? ' <button type="button" class="dv-btn badge b-morph btn-goto-dups" style="cursor:pointer;" title="BodySlide drops duplicate SliderSet names — click to rename">DUP NAME</button>' : '') +
         (i.is_collision ? ' <span class="badge b-fam" title="' + (i.is_same_mod ? 'Multiple options in same mod' : 'Multiple mods target this path') + '">' + (i.is_same_mod ? 'MULTI-OPT' : 'COLLISION') + '</span>' : '') +
-        (i.detected_built_name ? ' <span class="badge b-ok">BUILT ON DISK</span>' : '');
+        (i.detected_built_name ? ' <span class="badge b-ok">LIKELY MATCH</span>' : '');
       const actBtn = i.user_ignored
-        ? '<button type="button" class="btn-restore" data-key="' + esc(i.target_key) + '" style="padding:3px 8px;font-size:11px;">Restore</button>'
-        : '<button type="button" class="btn-ignore" data-key="' + esc(i.target_key) + '" style="padding:3px 8px;font-size:11px;">Ignore</button>';
+        ? '<button type="button" class="dv-btn btn-restore" data-key="' + esc(i.target_key) + '" >Restore</button>'
+        : '<button type="button" class="dv-btn dv-btn--tertiary btn-ignore" data-key="' + esc(i.target_key) + '" >Ignore</button>';
       html.push('<tr>',
-        '<td><input type="checkbox" class="row-cb" data-key="' + esc(i.target_key) + '" ' + checked + '></td>',
+        '<td><label class="dv-choice"><input type="checkbox" class="dv-check row-cb" aria-label="Select ' + esc(activeName) + '" data-key="' + esc(i.target_key) + '" ' + checked + (eligible(i) ? '' : ' disabled') + '></label></td>',
         '<td>' + statusHtml + '</td>',
         '<td><b>' + esc(activeName) + '</b><div class="small muted">' + (i.groups.length ? esc(i.groups.join(', ')) : '<em>(ungrouped)</em>') + '</div></td>',
         '<td><span class="badge b-fam">' + esc(i.body_family.toUpperCase()) + '</span></td>',
         '<td>' + esc(i.mod_name) + (i.separator ? '<div class="small muted">' + esc(i.separator) + '</div>' : '') + '</td>',
-        '<td><div class="mono">' + esc(i.target_base_rel) + '</div>' + (details.length ? '<div class="small muted">' + esc(details.join(' · ')) + '</div>' : '') + '</td>',
+        '<td><div class="mono">' + esc(i.target_base_rel) + '</div>' + (details.length ? '<details><summary>File details</summary><div class="small muted">' + details.map(esc).join('<br>') + '</div></details>' : '') + '</td>',
         '<td>' + actBtn + '</td>',
         '</tr>');
     }
     html.push('</tbody></table>');
-    wrap.innerHTML = html.join('');
+    wrap.innerHTML = nav + html.join('');
+    const labels = ['', '', 'SliderSet', 'Body', 'Source mod', 'Output', ''];
+    wrap.querySelectorAll('tbody tr').forEach(row => {
+      Array.from(row.cells).forEach((cell, n) => cell.dataset.label = labels[n]);
+    });
     wrap.querySelectorAll('.row-cb').forEach(cb => {
       cb.addEventListener('change', () => {
         if (cb.checked) state.selectedTargets.add(cb.dataset.key);
@@ -812,43 +832,46 @@
       });
     });
     wrap.querySelectorAll('.btn-ignore').forEach(btn => {
-      btn.addEventListener('click', () => toggleIgnoreTarget(btn.dataset.key, true));
+      btn.addEventListener('click', () => changeView('ignore_target', btn.dataset.key));
     });
     wrap.querySelectorAll('.btn-restore').forEach(btn => {
-      btn.addEventListener('click', () => toggleIgnoreTarget(btn.dataset.key, false));
+      btn.addEventListener('click', () => changeView('restore_target', btn.dataset.key));
     });
     wrap.querySelectorAll('.btn-goto-dups').forEach(btn => {
-      btn.addEventListener('click', () => switchTab('duplicate_names'));
+      btn.addEventListener('click', () => {
+        state.pages.duplicates = 0; state.dupFilter = 'diff';
+        state.activeTab = 'duplicate_names';
+        renderAll();
+      });
     });
   }
 
   function renderDuplicateNames() {
-    const allGroups = (state.report.duplicate_names || []).filter(g => g.in_separator_filter);
+    const {allGroups, duplicates: groups} = state.view;
     const el = $('tab-duplicate_names');
-    if (!state.dupFilter) state.dupFilter = 'diff';
-    const groups = state.dupFilter === 'all'
-      ? allGroups
-      : allGroups.filter(g => g.different_targets);
-
     const toolbar = '<div class="toolbar">' +
-      '<select id="filter-dups">' +
+      '<select class="dv-select" id="filter-dups" aria-label="Duplicate name filter">' +
       '<option value="diff"' + (state.dupFilter === 'diff' ? ' selected' : '') + '>Different outputs — breaks BodySlide</option>' +
       '<option value="all"' + (state.dupFilter === 'all' ? ' selected' : '') + '>All duplicate names (incl. same-output)</option>' +
       '</select>' +
-      '<span class="small muted">' + groups.length + ' shown of ' + allGroups.length + ' total &middot; Renaming updates the .osp (with a .bak backup) and sibling SliderGroups XML.</span></div>';
+      '<span class="small muted">' + groups.length + ' matching of ' + allGroups.length + ' total &middot; Renaming updates the .osp (with a .bak backup) and sibling SliderGroups XML.</span></div>';
 
     if (!groups.length) {
       el.innerHTML = toolbar + '<div class="empty">No matching duplicate SliderSet names found.</div>';
       const sel = $('filter-dups');
-      if (sel) sel.addEventListener('change', () => { state.dupFilter = sel.value; renderDuplicateNames(); });
+      if (sel) sel.addEventListener('change', () => { state.pages.duplicates = 0; state.dupFilter = sel.value; renderAll(); });
       return;
     }
 
-    el.innerHTML = toolbar + groups.map((g, gIdx) => {
+    const page = pageOf('duplicates', groups);
+    el.innerHTML = toolbar + page.nav + page.rows.map((g, index) => {
+      const gIdx = page.start + index;
       const badge = g.different_targets
         ? '<span class="badge b-morph">DIFFERENT OUTPUTS — BODYSLIDE DROPS ONE</span>'
         : '<span class="badge b-fam">SAME OUTPUT</span>';
       const rows = g.entries.map((e, eIdx) => {
+        const context = e.user_ignored ? 'Ignored' : e.excluded ? 'Excluded by scan rules' : !e.in_separator_filter ? 'Outside separator' : '';
+        if (context) return '<div class="small muted">' + esc(context) + ' · ' + esc(e.mod_name) + ' → ' + esc(e.target_base_rel) + '</div>';
         const inputId = 'dup_in_' + gIdx + '_' + eIdx;
         return '<div class="cand-row" style="flex-direction:column;align-items:stretch;gap:6px;">' +
           '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
@@ -861,15 +884,15 @@
           '<div class="small mono">→ ' + esc(e.target_base_rel) + '</div>' +
           '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
           '<span class="small muted">New name:</span>' +
-          '<input type="text" id="' + inputId + '" value="' + esc(e.suggested_new_name) + '" style="flex:1 1 280px;padding:5px 8px;font-size:12px;">' +
-          '<button type="button" class="btn-rename-dup" data-g="' + gIdx + '" data-e="' + eIdx + '" data-input="' + inputId + '" style="padding:5px 12px;font-size:12px;">Rename</button>' +
+          '<input class="dv-field" type="text" aria-label="New SliderSet name" id="' + inputId + '" value="' + esc(e.suggested_new_name) + '" style="flex:1 1 280px;">' +
+          '<button type="button" class="dv-btn btn-rename-dup dv-btn--danger" data-g="' + gIdx + '" data-e="' + eIdx + '" data-input="' + inputId + '" >Rename</button>' +
           '</div></div>';
       }).join('');
       return '<div class="card"><div class="card-head"><b>' + esc(g.display_name) + '</b> ' + badge + '</div>' + rows + '</div>';
     }).join('');
 
     const sel = $('filter-dups');
-    if (sel) sel.addEventListener('change', () => { state.dupFilter = sel.value; renderDuplicateNames(); });
+    if (sel) sel.addEventListener('change', () => { state.pages.duplicates = 0; state.dupFilter = sel.value; renderAll(); });
 
     el.querySelectorAll('.btn-rename-dup').forEach(btn => {
       btn.addEventListener('click', async () => {
@@ -878,9 +901,11 @@
         const entry = groups[gIdx].entries[eIdx];
         const newName = $(btn.dataset.input).value.trim();
         if (!newName) { showBanner('error', 'Enter a non-empty new SliderSet name.'); return; }
+        if (!confirm('Rename this project in the installed mod and update its group files? Backups will be created.')) return;
         btn.disabled = true;
         try {
           const res = await postJson('/api/rename-sliderset', {
+            scan_id: state.report.scan_id,
             osp_abs_path: entry.osp_abs_path,
             old_name: entry.name,
             target_key: entry.target_key,
@@ -889,13 +914,14 @@
           });
           const modList = res.modified_files.map(f => '<li class="mono">' + esc(f) + '</li>').join('');
           const bakList = res.backup_files.map(f => '<li class="mono">' + esc(f) + '</li>').join('');
+          await runScan();
+          if (!state.report) return;
           showBanner('success',
             '<b>Renamed</b> <b>' + esc(res.old_name) + '</b> → <b>' + esc(res.new_name) + '</b>.' +
             '<div class="small" style="margin-top:4px;">Modified:<ul style="margin:2px 0 4px 18px;">' + modList + '</ul>' +
             (res.backup_files.length ? 'Backups:<ul style="margin:2px 0 0 18px;">' + bakList + '</ul>' : '') +
             '</div>'
           );
-          await runScan();
         } catch (err) {
           showBanner('error', 'Rename failed: ' + esc(err.message));
           btn.disabled = false;
@@ -905,92 +931,99 @@
   }
 
   function renderCollisions() {
-    const allCols = state.report.collisions.filter(c => c.in_separator_filter);
+    const {allCols, collisions: cols} = state.view;
     const el = $('tab-collisions');
-    if (!state.collisionFilter) state.collisionFilter = 'actionable';
-    let cols = allCols;
-    if (state.collisionFilter === 'actionable') {
-      cols = allCols.filter(c => c.status !== 'BUILT_OK' && !c.user_ignored);
-    } else if (state.collisionFilter === 'cross_mod') {
-      cols = allCols.filter(c => !c.is_same_mod);
-    }
-
     const toolbar = '<div class="toolbar">' +
-      '<select id="filter-collisions">' +
+      '<select class="dv-select" id="filter-collisions" aria-label="Collision filter">' +
       '<option value="actionable"' + (state.collisionFilter === 'actionable' ? ' selected' : '') + '>Unbuilt / Needs attention</option>' +
       '<option value="cross_mod"' + (state.collisionFilter === 'cross_mod' ? ' selected' : '') + '>All cross-mod conflicts (incl. built)</option>' +
       '<option value="all"' + (state.collisionFilter === 'all' ? ' selected' : '') + '>All collisions (incl. built same-mod options)</option>' +
       '</select>' +
-      '<span class="small muted">' + cols.length + ' shown of ' + allCols.length + ' total</span></div>';
+      '<span class="small muted">' + cols.length + ' matching of ' + allCols.length + ' total</span></div>';
 
     if (!cols.length) {
       el.innerHTML = toolbar + '<div class="empty">No matching SliderSet collisions.</div>';
       const sel = $('filter-collisions');
-      if (sel) sel.addEventListener('change', () => { state.collisionFilter = sel.value; renderCollisions(); });
+      if (sel) sel.addEventListener('change', () => { state.pages.collisions = 0; state.collisionFilter = sel.value; renderAll(); });
       return;
     }
-    el.innerHTML = toolbar + cols.map((c, idx) => {
+    const page = pageOf('collisions', cols);
+    el.innerHTML = toolbar + page.nav + page.rows.map((c, idx) => {
       const selected = state.collisionOverrides[c.target_key] || c.recommended_winner;
+      const selectedStatus = c.status;
       const scopeBadge = c.is_same_mod
         ? '<span class="badge b-fam">SAME-MOD OPTION</span>'
         : '<span class="badge b-morph">CROSS-MOD CONFLICT</span>';
       const cands = c.candidates.map(cand => {
         const chk = cand.name === selected ? 'checked' : '';
+        const context = cand.user_ignored ? 'Ignored' : !cand.in_separator_filter ? 'Outside separator' : '';
         const rec = cand.name === c.recommended_winner ? ' <span class="badge b-ok">RECOMMENDED</span>' : '';
         const matchPct = cand.match_score > 0 ? ' (' + Math.round(cand.match_score * 100) + '% match)' : '';
-        const builtBadge = cand.is_built_match ? ' <span class="badge b-ok">BUILT ON DISK' + esc(matchPct) + '</span>' : '';
+        const builtBadge = cand.is_built_match ? ' <span class="badge b-ok">LIKELY MATCH' + esc(matchPct) + '</span>' : '';
         const brokenBadge = cand.source_missing ? ' <span class="badge b-missing">BROKEN SOURCE</span>' : '';
         const candSt = cand.candidate_status ? ' ' + statusBadge(cand.candidate_status) : '';
         return '<label class="cand-row">' +
-          '<input type="radio" name="col_' + idx + '" data-target="' + esc(c.target_key) + '" value="' + esc(cand.name) + '" ' + chk + '>' +
+          '<input class="dv-radio" type="radio" name="col_' + idx + '" data-target="' + esc(c.target_key) + '" value="' + esc(cand.name) + '" ' + chk + (eligible({...cand, status:cand.candidate_status}) && c.candidates.filter(x => x.name === cand.name).length === 1 ? '' : ' disabled') + '>' +
           '<b>' + esc(cand.name) + '</b>' + rec + builtBadge + brokenBadge + candSt +
+          (context ? ' <span class="badge b-fam">' + context + '</span>' : '') +
           ' <span class="badge b-fam">' + esc(cand.body_family.toUpperCase()) + '</span>' +
           ' <span class="small muted">Mod: ' + esc(cand.mod_name) + ' (prio ' + cand.mod_priority + ')</span>' +
           (cand.groups.length ? ' <span class="small muted">[' + esc(cand.groups.join(', ')) + ']</span>' : '') +
           '</label>';
       }).join('');
-      return '<div class="card"><div class="card-head"><span class="mono">' + esc(c.target_base_rel) + '</span><div>' + scopeBadge + ' ' + statusBadge(c.status) + '</div></div>' + cands + '</div>';
+      return '<div class="card"><div class="card-head"><span class="mono">' + esc(c.target_base_rel) + '</span><div>' + scopeBadge + ' ' + statusBadge(selectedStatus) + '</div></div>' + cands + '</div>';
     }).join('');
     const sel = $('filter-collisions');
-    if (sel) sel.addEventListener('change', () => { state.collisionFilter = sel.value; renderCollisions(); });
+    if (sel) sel.addEventListener('change', () => { state.pages.collisions = 0; state.collisionFilter = sel.value; renderAll(); });
     el.querySelectorAll('input[type="radio"]').forEach(r => {
       r.addEventListener('change', () => {
         state.collisionOverrides[r.dataset.target] = r.value;
-        renderNeedsBuild();
+        const row = effective(state.report.items.find(i => i.target_key === r.dataset.target));
+        if (eligible(row)) state.selectedTargets.add(row.target_key);
+        else state.selectedTargets.delete(row.target_key);
+        renderAll();
+        updateSelectionCount();
       });
     });
   }
 
   function renderFollowers() {
-    const list = state.report.followers.filter(f => f.in_separator_filter);
+    const {followers:list, allFollowers, active} = state.view;
     const el = $('tab-followers');
-    if (!list.length) {
-      el.innerHTML = '<div class="empty">No standalone followers with custom body meshes found.</div>';
-      return;
-    }
-    el.innerHTML = list.map(f => {
+    const toolbar = '<div class="toolbar"><select class="dv-select" id="filter-followers" aria-label="Follower filter">' +
+      '<option value="attention">Needs attention</option><option value="all">All followers</option></select>' +
+      '<span class="small muted">' + list.length + ' matching of ' + allFollowers.length + ' total</span></div>';
+    const unbuilt = active.filter(i => i.needs_build);
+    const page = pageOf('followers', list);
+    el.innerHTML = toolbar + page.nav + (!list.length ? '<div class="empty">No matching follower entries.</div>' : page.rows.map(f => {
+      const paths = new Set(f.body_meshes.map(m => m.base_path.toLowerCase()));
+      const outfits = unbuilt.filter(i => i.mod_name === f.mod_name || paths.has(i.target_key));
       const meshes = f.body_meshes.map(m =>
-        '<div class="small mono">' + (m.has_tri ? '✓ ' : '✗ ') + esc(m.base_path) +
-        (m.has_tri ? ' <span class="muted">(tri: ' + esc(m.tri_provider) + ')</span>' : ' <span style="color:var(--warn)">(missing ' + esc(m.tri_path) + ')</span>') +
-        '</div>'
+        '<div class="small mono" style="margin-top:6px">' + esc(m.base_path) + '</div>' +
+        m.references.map(ref => '<div class="small muted">' + esc(ref.mesh) + ' · ' + esc(ref.winner) + ' · ' +
+          esc(ref.status) + (ref.path ? ' → ' + esc(ref.path) : '') + (ref.provider ? ' (' + esc(ref.provider) + ')' : '') + '</div>').join('')
       ).join('');
       return '<div class="card"><div class="card-head"><div><b>' + esc(f.mod_name) + '</b> ' +
         (f.separator ? '<span class="small muted">(' + esc(f.separator) + ')</span>' : '') +
         '</div>' + statusBadge(f.status) + '</div>' +
         '<div class="small muted" style="margin-bottom:6px;">' + esc(f.note) + '</div>' + meshes +
-        (f.unbuilt_osp_count ? '<div class="small" style="color:var(--danger);margin-top:6px;">Unbuilt follower outfit SliderSets: ' + esc(f.unbuilt_osps.join(', ')) + '</div>' : '') +
+        (outfits.length ? '<div class="small" style="color:var(--danger);margin-top:6px;">Unbuilt follower outfit SliderSets: ' + esc(outfits.map(i => i.name).join(', ')) + '</div>' : '') +
         '</div>';
-    }).join('');
+    }).join(''));
+    const filter = $('filter-followers');
+    filter.value = state.followerFilter;
+    filter.addEventListener('change', () => { state.pages.followers = 0; state.followerFilter = filter.value; renderAll(); });
   }
 
   function renderUnconverted() {
-    const list = state.report.unconverted_armors.filter(u => u.in_separator_filter);
+    const list = state.view.conversions;
     const el = $('tab-unconverted');
     if (!list.length) {
-      el.innerHTML = '<div class="empty">All armor/clothing mods with weighted meshes are covered by active SliderSets.</div>';
+      el.innerHTML = '<div class="empty">No uncovered armour or clothing meshes in this view.</div>';
       return;
     }
-    el.innerHTML = list.map(u => {
+    const page = pageOf('conversions', list);
+    el.innerHTML = page.nav + page.rows.map(u => {
       const chips = [];
       if (u.has_ignored_body_osp) chips.push('<span class="badge b-morph">HAS OTHER-BODY .OSP</span>');
       if (u.all_have_tri) chips.push('<span class="badge b-ok">ALL HAVE .TRI</span>');
@@ -1004,62 +1037,66 @@
       return '<div class="card"><div class="card-head"><div><b>' + esc(u.mod_name) + '</b> ' +
         (u.separator ? '<span class="small muted">(' + esc(u.separator) + ')</span>' : '') +
         '</div><div>' + chips.join(' ') + '</div></div>' +
-        '<details><summary>Show ' + u.mesh_count + ' uncovered mesh(es)' + (u.truncated ? ' (first 100)' : '') + '</summary>' + items + '</details></div>';
+        '<details><summary>Show ' + u.mesh_count + ' uncovered mesh(es)' + '</summary>' + items + '</details></div>';
     }).join('');
   }
 
   function renderShadowedOrphans() {
-    const shadowed = state.report.items.filter(i => i.in_separator_filter && i.status === 'SHADOWED_BY_MOD');
-    const orphans = state.report.orphans;
+    const {shadowed, orphans} = state.view;
     const el = $('tab-shadowed_orphans');
-    let html = '<h3 style="margin:4px 0 8px;font-size:13.5px;">Shadowed BodySlide Outputs (' + shadowed.length + ')</h3>';
+    let html = '<h3 style="margin:4px 0 8px;">Shadowed BodySlide Outputs (' + shadowed.length + ')</h3>';
+    html += '<p>Review MO2 priority. Rebuilding into the same folder leaves the winning files unchanged.</p>';
     if (!shadowed.length) {
-      html += '<div class="muted small" style="margin-bottom:14px;">None — your BodySlide Output wins VFS for every built mesh.</div>';
+      html += '<div class="muted small" style="margin-bottom:14px;">No active shadowed outputs in this view. Dismissed targets are under Needs Build → Ignored by user.</div>';
     } else {
-      html += '<table><thead><tr><th>SliderSet</th><th>Output Path</th><th>Shadowed By (below output in MO2)</th></tr></thead><tbody>' +
-        shadowed.map(i => '<tr><td><b>' + esc(i.name) + '</b></td><td class="mono">' + esc(i.target_base_rel) + '</td><td>' + esc(i.shadowed_by.join(', ')) + '</td></tr>').join('') +
+      const page = pageOf('shadowed', shadowed);
+      html += page.nav + '<table><thead><tr><th>SliderSet</th><th>Output Path</th><th>Winning mod per file</th></tr></thead><tbody>' +
+        page.rows.map(i => '<tr><td><b>' + esc(i.name) + '</b></td><td class="mono">' + esc(i.target_base_rel) + '</td><td>' + Object.entries(i.file_winners).map(([path, mod]) => esc(path.split('/').pop()) + ' → ' + esc(mod)).join('<br>') + '</td></tr>').join('') +
         '</tbody></table>';
     }
-    html += '<h3 style="margin:18px 0 8px;font-size:13.5px;">Orphaned Files in Output Mods (' + orphans.length + ') — Read-Only</h3>';
+    html += '<p class="muted small">Unmatched files may still be used by the game. Check references before removing anything.</p>';
+    html += '<h3 style="margin:18px 0 8px;">Orphaned Files in Output Mods (' + orphans.length + ') — Read-Only</h3>';
     if (!orphans.length) {
       html += '<div class="muted small">No orphaned files detected.</div>';
     } else {
-      const cap = orphans.slice(0, 300);
-      html += '<table><thead><tr><th>Output Mod</th><th>Type</th><th>Relative Path</th></tr></thead><tbody>' +
-        cap.map(o => '<tr><td>' + esc(o.output_mod) + '</td><td><span class="badge b-fam">' + esc(o.kind.toUpperCase()) + '</span></td><td class="mono">' + esc(o.rel_path) + '</td></tr>').join('') +
-        '</tbody></table>' +
-        (orphans.length > 300 ? '<div class="small muted" style="margin-top:8px;">Showing first 300 of ' + orphans.length + ' orphaned files.</div>' : '');
+      const page = pageOf('orphans', orphans);
+      html += page.nav + '<table><thead><tr><th>Output Mod</th><th>Type</th><th>Relative Path</th></tr></thead><tbody>' +
+        page.rows.map(o => '<tr><td>' + esc(o.output_mod) + '</td><td><span class="badge b-fam">' + esc(o.kind.toUpperCase()) + '</span></td><td class="mono">' + esc(o.rel_path) + '</td></tr>').join('') +
+        '</tbody></table>';
     }
     el.innerHTML = html;
   }
 
   function renderWarnings() {
-    const broken = state.report.items.filter(i => i.in_separator_filter && i.status === 'BROKEN_SOURCE');
-    const warns = state.report.warnings;
-    const ungrouped = state.report.ungrouped.filter(g => g.in_separator_filter);
+    const {broken, warnings:warns, ungrouped} = state.view;
     const el = $('tab-warnings');
-    let html = '<h3 style="margin:4px 0 8px;font-size:13.5px;">Broken .osp / Missing ShapeData (' + broken.length + ')</h3>';
+    let html = '<h3 style="margin:4px 0 8px;">Broken .osp / Missing ShapeData (' + broken.length + ')</h3>';
     if (!broken.length) {
-      html += '<div class="muted small" style="margin-bottom:14px;">Clean — all unbuilt SliderSets have valid ShapeData source .nif files.</div>';
+      html += '<div class="muted small" style="margin-bottom:14px;">No active broken sources in this view.</div>';
     } else {
-      html += '<table><thead><tr><th>MO2 Mod</th><th>SliderSet</th><th>Missing Source Path</th></tr></thead><tbody>' +
-        broken.map(b => '<tr><td>' + esc(b.mod_name) + '</td><td><b>' + esc(b.name) + '</b></td><td class="mono">' + esc(b.source_expected_rel) + '</td></tr>').join('') +
+      const page = pageOf('broken', broken);
+      html += page.nav + '<table><thead><tr><th>MO2 Mod</th><th>SliderSet</th><th>Missing Source Path</th></tr></thead><tbody>' +
+        page.rows.map(b => '<tr><td>' + esc(b.mod_name) + '</td><td><b>' + esc(b.name) + '</b></td><td class="mono">' + esc(b.source_expected_rel) + '</td></tr>').join('') +
         '</tbody></table><div style="margin-bottom:14px;"></div>';
     }
-    html += '<h3 style="margin:4px 0 8px;font-size:13.5px;">XML / Parse Warnings (' + warns.length + ')</h3>';
+    const messages = state.report.warnings.length;
+    html += '<h3 style="margin:4px 0 8px;">XML / Parse Warnings (' + warns.length +
+      (warns.length === 1 ? ' file' : ' files') + ' · ' + messages + (messages === 1 ? ' message' : ' messages') + ')</h3>';
     if (!warns.length) {
       html += '<div class="muted small" style="margin-bottom:14px;">Clean — no .osp or SliderGroups XML parse warnings.</div>';
     } else {
-      html += '<table><thead><tr><th>MO2 Mod</th><th>File</th><th>Message</th></tr></thead><tbody>' +
-        warns.map(w => '<tr><td>' + esc(w.mod_name) + '</td><td class="mono">' + esc(w.rel_path) + '</td><td>' + esc(w.message) + '</td></tr>').join('') +
+      const page = pageOf('warns', warns);
+      html += page.nav + '<table><thead><tr><th>MO2 Mod</th><th>File</th><th>Message</th></tr></thead><tbody>' +
+        page.rows.map(w => '<tr><td>' + esc(w.mod_name) + '</td><td class="mono">' + esc(w.rel_path) + '</td><td>' + w.messages.map(esc).join('<br>') + '</td></tr>').join('') +
         '</tbody></table>';
     }
-    html += '<h3 style="margin:18px 0 8px;font-size:13.5px;">Ungrouped SliderSets (' + ungrouped.length + ')</h3>';
+    html += '<h3 style="margin:18px 0 8px;">Ungrouped SliderSets (' + ungrouped.length + ')</h3>';
     if (!ungrouped.length) {
-      html += '<div class="muted small">All relevant SliderSets belong to at least one SliderGroup.</div>';
+      html += '<div class="muted small">No active ungrouped projects in this view.</div>';
     } else {
-      html += '<table><thead><tr><th>SliderSet</th><th>Body</th><th>MO2 Mod</th><th>Status</th></tr></thead><tbody>' +
-        ungrouped.map(g => '<tr><td><b>' + esc(g.name) + '</b></td><td><span class="badge b-fam">' + esc(g.body_family.toUpperCase()) + '</span></td><td>' + esc(g.mod_name) + '</td><td>' + statusBadge(g.status) + '</td></tr>').join('') +
+      const page = pageOf('ungrouped', ungrouped);
+      html += page.nav + '<table><thead><tr><th>SliderSet</th><th>Body</th><th>MO2 Mod</th><th>Status</th></tr></thead><tbody>' +
+        page.rows.map(g => '<tr><td><b>' + esc(g.name) + '</b></td><td><span class="badge b-fam">' + esc(g.body_family.toUpperCase()) + '</span></td><td>' + esc(g.mod_name) + '</td><td>' + statusBadge(g.status) + '</td></tr>').join('') +
         '</tbody></table>';
     }
     el.innerHTML = html;
@@ -1067,7 +1104,22 @@
 
   function switchTab(tabName) {
     state.activeTab = tabName;
-    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tabName));
+    $('view-title').textContent = {
+      needs_build:state.view?.status === 'needs_build' ? 'Build queue' : 'Projects',
+      collisions:'Output collisions', duplicate_names:'Duplicate SliderSet names',
+      followers:'Follower morphs', unconverted:'Missing conversions',
+      shadowed_orphans:'Output priority and orphans', warnings:'Source diagnostics'
+    }[tabName];
+    const render = {needs_build:renderNeedsBuild, collisions:renderCollisions,
+      duplicate_names:renderDuplicateNames, followers:renderFollowers, unconverted:renderUnconverted,
+      shadowed_orphans:renderShadowedOrphans, warnings:renderWarnings};
+    if (state.report) render[tabName]();
+    updateSelectionCount();
+    document.querySelectorAll('.tab').forEach(t => {
+      t.classList.toggle('active', t.dataset.tab === tabName);
+      if (t.dataset.tab === tabName) t.setAttribute('aria-current','page');
+      else t.removeAttribute('aria-current');
+    });
     ['needs_build', 'collisions', 'duplicate_names', 'followers', 'unconverted', 'shadowed_orphans', 'warnings'].forEach(id => {
       $('tab-' + id).classList.toggle('hidden', id !== tabName);
     });
@@ -1076,12 +1128,15 @@
   async function doExport() {
     if (!state.report) return;
     $('btn-export').disabled = true;
+    const scan = state.report;
     try {
       const res = await postJson('/api/export', {
         helper_mod_name: $('helper-mod-name').value.trim(),
+        scan_id: state.report.scan_id,
         selected_targets: Array.from(state.selectedTargets),
         collision_overrides: state.collisionOverrides,
       });
+      if (state.report !== scan) return;
       const groupSummary = Object.entries(res.group_counts).map(([k, v]) => '<li><b>' + esc(k) + '</b>: ' + v + ' SliderSet(s)</li>').join('');
       const steps = res.instructions.map(s => '<li>' + esc(s) + '</li>').join('');
       showBanner('success',
@@ -1092,9 +1147,67 @@
     } catch (err) {
       showBanner('error', 'Export failed: ' + esc(err.message));
     } finally {
-      $('btn-export').disabled = false;
+      updateSelectionCount();
     }
   }
+
+  $('settings').addEventListener('input', event => {
+    if (['output-search', 'sep-mode', 'sep-select'].includes(event.target.id)) return;
+    if (event.target.id === 'mo2-dir') {
+      state.discovered = false;
+      state.enabledMods = [];
+      $('profile-select').innerHTML = '<option value="">(discover first)</option>';
+      $('output-mods-box').textContent = 'Discover the new instance to list output mods.';
+    }
+    invalidate();
+  });
+  $('add-output').onclick = () => {
+    const name = $('output-search').value.trim();
+    if (!state.enabledMods?.includes(name)) return showBanner('error', 'Discover a profile and choose an enabled mod.');
+    const selected = new Set([...getSelectedOutputMods(), name]);
+    invalidate();
+    renderOutputModCheckboxes([...selected], state.enabledMods, state.postprocessMods);
+  };
+  $('save-baseline').onclick = async () => {
+    const r = state.report;
+    if (!r || !confirm('Save the entire scanned profile ' + r.profile_name + ' as your baseline, including existing issues? This replaces any prior snapshot.')) return;
+    try {
+      await postJson('/api/baseline', {scan_id:r.scan_id});
+      if (state.report !== r) return;
+      r.items.forEach(i => i.changes = []);
+      r.followers.forEach(f => f.changed = false);
+      r.baseline = {date:new Date().toISOString(),exists:true,new_mods:[],removed_mods:[],removed_targets:[],changed:0,followers:0};
+      renderAll();
+      showBanner('success', 'Saved the profile baseline. Future scans will show changes.');
+    } catch (e) { showBanner('error', esc(e.message)); }
+  };
+  $('show-changes').onclick = () => {
+    state.pages.projects = 0;
+    $('filter-status').value = 'CHANGES';
+    $('filter-body').value = 'ALL';
+    $('search-needs').value = '';
+    state.activeTab = 'needs_build';
+    renderAll();
+  };
+  $('select-changes').onclick = () => {
+    state.selectedTargets = new Set(state.view.changed.filter(i => i.needs_build).map(i => i.target_key));
+    $('show-changes').click();
+    updateSelectionCount();
+  };
+
+  $('about-open').onclick = () => {
+    $('copy-result').textContent = '';
+    $('about').showModal();
+  };
+  $('about-close').onclick = () => $('about').close();
+  $('copy-version').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($('version-info').textContent);
+      $('copy-result').textContent = 'Copied';
+    } catch {
+      $('copy-result').textContent = 'Select the version above to copy it.';
+    }
+  };
 
   // Event bindings
   $('btn-browse').addEventListener('click', browseFolder);
@@ -1102,14 +1215,25 @@
   $('profile-select').addEventListener('change', () => discover($('profile-select').value));
   $('sep-mode').addEventListener('change', () => {
     $('sep-select').disabled = $('sep-mode').value === 'all';
+    changeView('separator');
   });
-  $('btn-scan').addEventListener('click', runScan);
+  $('sep-select').addEventListener('change', () => changeView('separator'));
+  $('btn-scan').addEventListener('click', () => runScan());
   $('btn-export').addEventListener('click', doExport);
-  $('search-needs').addEventListener('input', renderNeedsBuild);
-  $('filter-status').addEventListener('change', renderNeedsBuild);
-  $('filter-body').addEventListener('change', renderNeedsBuild);
+  function filterProjects() {
+    state.pages.projects = 0;
+    renderAll();
+  }
+  $('btn-sel-page').addEventListener('click', () => {
+    pageOf('projects', state.view.projects).rows.filter(eligible).forEach(i => state.selectedTargets.add(i.target_key));
+    renderNeedsBuild();
+    updateSelectionCount();
+  });
+  $('search-needs').addEventListener('input', filterProjects);
+  $('filter-status').addEventListener('change', filterProjects);
+  $('filter-body').addEventListener('change', filterProjects);
   $('btn-sel-all').addEventListener('click', () => {
-    getFilteredNeedsRows().forEach(r => state.selectedTargets.add(r.target_key));
+    state.view.projects.filter(eligible).forEach(r => state.selectedTargets.add(r.target_key));
     renderNeedsBuild();
     updateSelectionCount();
   });

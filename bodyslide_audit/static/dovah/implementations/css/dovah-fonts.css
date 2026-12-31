@@ -1,0 +1,36 @@
+/* DovahDesign font faces. All three families are SIL OFL 1.1 (assets/fonts/OFL-*.txt) and may be
+   bundled with applications. Paths are relative to this file inside the DovahDesign repository;
+   copy the .woff2 files next to your stylesheet and adjust the url() when vendoring.
+   Latin subset only: other scripts fall back to Bahnschrift / Segoe UI (see docs/typography.md). */
+
+@font-face {
+  font-family: "Oxanium";
+  src: url("../../assets/fonts/oxanium-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Rajdhani";
+  src: url("../../assets/fonts/rajdhani-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Rajdhani";
+  src: url("../../assets/fonts/rajdhani-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Rajdhani";
+  src: url("../../assets/fonts/rajdhani-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("../../assets/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}

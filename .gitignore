@@ -9,3 +9,8 @@ bodyslide_audit_ignores.json
 .venv/
 venv/
 .pytest_cache/
+bodyslide_baselines/
+output/playwright/
+# Local fixture screenshots can contain machine-specific paths.
+docs/design/before/
+docs/design/after/

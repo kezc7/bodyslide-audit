@@ -1,0 +1,13 @@
+Added per-profile baselines. Save a working setup, review changes after installing mods and select only the changed projects that need building.
+Added variant checks using NIF and binary TRI data. Possible mismatches and uncertain matches are flagged for review.
+Improved standalone follower checks. BodySlide Audit follows BODYTRI links on the winning body, hands and feet meshes, including shared morph files.
+Added a search for custom output folders among enabled MO2 mods.
+Updated the dashboard with DovahDesign, expandable file details, local fonts, a new icon and an About panel.
+Made Ignore, Restore and separator changes reuse the last scan. Large lists now show 100 entries per page.
+Fixed badge counts when filtering or ignoring projects. The export bar shows selections on other pages and selections hidden by filters.
+Grouped XML warnings by file. The heading shows both affected files and individual messages.
+Fixed automatic build selection for complete outputs hidden by higher-priority mods. The scanner also ignores its own helper groups.
+Included referenced OSD files in optional stale checks.
+Added checks for expired scans, conflicting project names, missing sources and unrelated export folders. Empty exports leave the previous helper intact.
+Improved Rename with confirmation, fresh backups for affected files and a rollback attempt if writing fails.
+Added --save-baseline and --changes-only for command-line users.

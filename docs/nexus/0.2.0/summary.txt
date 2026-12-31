@@ -1,0 +1,1 @@
+Added armour or followers to an MO2 modlist? Find missing BodySlide builds and OBody morphs, see what changed since your last good scan, and export a Batch Build group for just the projects you need. Supports 3BA, TNG and HIMBO.

@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 from typing import Iterable
 
+from .storage import atomic_write
 from .paths import get_app_dir
 
 DEFAULT_IGNORE_STORE = get_app_dir() / "bodyslide_audit_ignores.json"
@@ -34,7 +35,7 @@ def _read_store(path: Path) -> dict[str, dict[str, list[str]]]:
 
 def _write_store(path: Path, data: dict[str, dict[str, list[str]]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
+    atomic_write(path, json.dumps(data, indent=2, sort_keys=True).encode())
 
 
 def _normalize_entry(raw: object) -> dict[str, list[str]]:
